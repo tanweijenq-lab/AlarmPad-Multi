@@ -41,7 +41,9 @@ class AlarmReceiver : BroadcastReceiver() {
         if (a.days.isNotEmpty()) AlarmScheduler.schedule(context,a)
         else {
             AlarmScheduler.cancel(context,id)
-            AlarmStore.save(context,all.filterNot { it.id==id })\n            val familyId = context.getSharedPreferences("alarmpad_settings", Context.MODE_PRIVATE).getString("familyId", "") ?: ""\n            if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, id)
+            AlarmStore.save(context,all.filterNot { it.id==id })
+            val familyId = context.getSharedPreferences("alarmpad_settings", Context.MODE_PRIVATE).getString("familyId", "") ?: ""
+            if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, id)
         }
     }
 }
