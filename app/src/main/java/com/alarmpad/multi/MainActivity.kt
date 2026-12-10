@@ -628,7 +628,7 @@ private fun toneName(tone: String, language: String): String {
         "Alarm" -> "alarmTone"
         "Bright" -> "brightTone"
         "Gentle" -> "gentleTone"
-        else -> return tone
+        else -> return if (tone.startsWith("content://") || tone.startsWith("android.resource://")) "Custom ringtone" else tone
     }
     return tr(key, language)
 }
