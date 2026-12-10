@@ -59,10 +59,10 @@ class AlarmAudioService : Service() {
         }
         ringtone = RingtoneManager.getRingtone(applicationContext, uri)?.also { ring ->
             try {
-                ring.audioAttributes = AudioAttributes.Builder()
+                ring.setAudioAttributes(AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
+                    .build())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ring.isLooping = true
             } catch (_: Exception) { }
             ring.play()
