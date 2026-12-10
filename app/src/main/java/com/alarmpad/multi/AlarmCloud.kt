@@ -9,7 +9,8 @@ import java.security.SecureRandom
 object AlarmCloud {
     private val auth = FirebaseAuth.getInstance()
     private val db = FirebaseFirestore.getInstance()
-    private val random = SecureRandom()\n    fun currentUid(): String? = auth.currentUser?.uid
+    private val random = SecureRandom()
+    fun currentUid(): String? = auth.currentUser?.uid
 
     fun ensureAuth(done: (String?, String?) -> Unit) {
         auth.currentUser?.let { done(it.uid, null); return }
