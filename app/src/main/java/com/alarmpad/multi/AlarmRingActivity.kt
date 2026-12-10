@@ -1,9 +1,6 @@
 package com.alarmpad.multi
 
 import android.app.Activity
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -15,8 +12,6 @@ import android.view.Gravity
 import java.util.Calendar
 
 class AlarmRingActivity : Activity() {
-    private var ringtone: Ringtone? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(
@@ -26,13 +21,6 @@ class AlarmRingActivity : Activity() {
         )
 
         val tone = intent.getStringExtra("tone") ?: "Default"
-        val selectedUri = if (tone.startsWith("content://") || tone.startsWith("android.resource://")) {
-            Uri.parse(tone)
-        } else {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        }
-        ringtone = RingtoneManager.getRingtone(this, selectedUri)?.also { it.play() }
 
         val language = intent.getStringExtra("language") ?: "zh"
         val snoozeMinutes = intent.getIntExtra("snoozeMinutes", 5).coerceIn(1, 60)
@@ -113,7 +101,7 @@ class AlarmRingActivity : Activity() {
             setTextColor(white)
             backgroundTintList = ColorStateList.valueOf(blue)
             setOnClickListener {
-                ringtone?.stop()
+                stopAlarmAudio()
                 val next = Calendar.getInstance().apply { add(Calendar.MINUTE, snoozeMinutes) }
                 val snoozeAlarm = AlarmItem(
                     id = "snooze-${System.currentTimeMillis()}",
@@ -143,7 +131,7 @@ class AlarmRingActivity : Activity() {
             setTextColor(white)
             backgroundTintList = ColorStateList.valueOf(red)
             setOnClickListener {
-                ringtone?.stop()
+                stopAlarmAudio()
                 finish()
             }
         }, LinearLayout.LayoutParams(-1, 60))
@@ -151,8 +139,11 @@ class AlarmRingActivity : Activity() {
         setContentView(layout)
     }
 
+    private fun stopAlarmAudio() {
+        try { startService(Intent(this, AlarmAudioService::class.java).setAction(AlarmAudioService.ACTION_STOP)) } catch (_: Exception) { }
+    }
+
     override fun onDestroy() {
-        ringtone?.stop()
         super.onDestroy()
     }
 }
