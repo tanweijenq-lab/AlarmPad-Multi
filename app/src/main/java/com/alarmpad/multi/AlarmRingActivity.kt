@@ -42,7 +42,7 @@ class AlarmRingActivity : Activity() {
                 add(java.util.Calendar.MINUTE,5)
             }.get(java.util.Calendar.HOUR_OF_DAY),java.util.Calendar.getInstance().apply {
                 add(java.util.Calendar.MINUTE,5)
-            }.get(java.util.Calendar.MINUTE), emptySet(),true,message)
+            }.get(java.util.Calendar.MINUTE), emptySet(),true,message,intent.getStringExtra("tone") ?: "Default",intent.getStringExtra("ownerDevice") ?: "This phone",intent.getStringExtra("source") ?: "LOCAL")
             AlarmStore.save(this@AlarmRingActivity,AlarmStore.load(this@AlarmRingActivity).apply { add(snooze) })
             AlarmScheduler.schedule(this@AlarmRingActivity,snooze)
             finish()
