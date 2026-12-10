@@ -374,15 +374,24 @@ fun AlarmPadScreen(activity: Activity) {
 
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF102B4B)),
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF132F50)),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.extraLarge
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF31577F)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(if (isManager) "MANAGER • CONTROL" else "VIEWER • DISPLAY", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF9FC8FF))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Text(if (isManager) "MANAGER • CONTROL" else "VIEWER • PERSONAL ALARM", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF9FC8FF))
+                                Text("● LIVE", style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFF72E0B0))
+                            }
                             Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
                                     "%02d:%02d".format(
@@ -459,12 +468,15 @@ fun AlarmPadScreen(activity: Activity) {
                     val canManageAlarm = isManager || alarm.ownerDevice == currentUid || alarm.ownerDevice == "This phone"
 
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF102A45)),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF24496F)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
