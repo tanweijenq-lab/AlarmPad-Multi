@@ -1,0 +1,50 @@
+package com.alarmpad.multi
+
+import android.app.Activity
+import android.media.RingtoneManager
+import android.media.Ringtone
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Button
+import android.graphics.Color
+import android.view.Gravity
+
+class AlarmRingActivity : Activity() {
+    private var ringtone: Ringtone? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        ringtone = RingtoneManager.getRingtone(this,uri)?.also { it.play() }
+        val title = intent.getStringExtra("label") ?: "Alarm"
+        val message = intent.getStringExtra("message") ?: ""
+        val layout = LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
+            setPadding(32,32,32,32); setBackgroundColor(Color.rgb(18,30,48))
+        }
+        layout.addView(TextView(this).apply {
+            text=title; textSize=32f; setTextColor(Color.WHITE); gravity=Gravity.CENTER
+        })
+        layout.addView(TextView(this).apply {
+            text=message; textSize=22f; setTextColor(Color.rgb(180,220,255))
+            gravity=Gravity.CENTER; setPadding(0,30,0,50)
+        })
+        layout.addView(Button(this).apply { text="关闭闹钟"; setOnClickListener { ringtone?.stop(); finish() } })
+        layout.addView(Button(this).apply { text="贪睡 5 分钟"; setOnClickListener {
+            ringtone?.stop()
+            val snooze = AlarmItem(System.currentTimeMillis().toString(),title,java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.MINUTE,5)
+            }.get(java.util.Calendar.HOUR_OF_DAY),java.util.Calendar.getInstance().apply {
+                add(java.util.Calendar.MINUTE,5)
+            }.get(java.util.Calendar.MINUTE), emptySet(),true,message)
+            AlarmStore.save(this@AlarmRingActivity,AlarmStore.load(this@AlarmRingActivity).apply { add(snooze) })
+            AlarmScheduler.schedule(this@AlarmRingActivity,snooze)
+            finish()
+        } })
+        setContentView(layout)
+    }
+    override fun onDestroy() { ringtone?.stop(); super.onDestroy() }
+}

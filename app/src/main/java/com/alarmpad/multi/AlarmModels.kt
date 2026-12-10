@@ -1,0 +1,16 @@
+package com.alarmpad.multi
+
+data class AlarmItem(
+    val id: String,
+    val label: String,
+    val hour: Int,
+    val minute: Int,
+    val days: Set<Int>, // Calendar: Sunday=1 ... Saturday=7; empty means one-time
+    val enabled: Boolean = true,
+    val message: String = "",
+    val tone: String = "Default",
+    val ownerDevice: String = "This phone",
+    val source: String = "LOCAL"
+) {
+    fun timeText(): String = "%02d:%02d".format(hour, minute)
+}
