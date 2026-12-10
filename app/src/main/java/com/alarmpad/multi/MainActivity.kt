@@ -1,3 +1,4 @@
+
 package com.alarmpad.multi
 
 import android.app.Activity
@@ -15,108 +16,724 @@ import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import java.util.UUID
 
+private val languageNames = mapOf(
+    "zh" to "简体中文",
+    "en" to "English",
+    "ms" to "Bahasa Melayu",
+    "vi" to "Tiếng Việt"
+)
+
+private val translations = mapOf(
+    "zh" to mapOf(
+        "manager" to "AlarmPad 主机",
+        "client" to "AlarmPad 子机",
+        "control" to "主机控制中心",
+        "clientAlarm" to "子机闹钟",
+        "managerDesc" to "管理已配对子机及其闹钟",
+        "clientDesc" to "子机可以自行设置本机闹钟",
+        "pairCode" to "主机配对码",
+        "connect" to "连接",
+        "disconnect" to "断开/重置",
+        "syncPending" to "Firebase 配对及远程同步功能尚待接入",
+        "localAlarms" to "本机闹钟",
+        "empty" to "目前没有闹钟，按右下角 + 新增。",
+        "edit" to "编辑",
+        "delete" to "删除",
+        "oneTime" to "一次性",
+        "weekly" to "每周重复：",
+        "message" to "留言",
+        "tone" to "铃声",
+        "settings" to "语言设置",
+        "language" to "选择语言",
+        "alarmSettings" to "设置闹钟",
+        "alarmName" to "闹钟名称",
+        "selectTime" to "选择时间",
+        "alarmMessage" to "闹钟留言",
+        "repeatDays" to "重复星期（不选为一次性）",
+        "save" to "保存",
+        "cancel" to "取消",
+        "sunday" to "星期日",
+        "monday" to "星期一",
+        "tuesday" to "星期二",
+        "wednesday" to "星期三",
+        "thursday" to "星期四",
+        "friday" to "星期五",
+        "saturday" to "星期六",
+        "defaultTone" to "标准",
+        "alarmTone" to "闹钟",
+        "brightTone" to "明亮",
+        "gentleTone" to "柔和"
+    ),
+    "en" to mapOf(
+        "manager" to "AlarmPad Manager",
+        "client" to "AlarmPad Client",
+        "control" to "Manager Control Center",
+        "clientAlarm" to "Client Alarms",
+        "managerDesc" to "Manage paired clients and their alarms",
+        "clientDesc" to "Create and manage your own alarms",
+        "pairCode" to "Manager pairing code",
+        "connect" to "Connect",
+        "disconnect" to "Disconnect / Reset",
+        "syncPending" to "Firebase pairing and remote sync are coming later",
+        "localAlarms" to "Local Alarms",
+        "empty" to "No alarms yet. Tap + to add one.",
+        "edit" to "Edit",
+        "delete" to "Delete",
+        "oneTime" to "One-time",
+        "weekly" to "Repeat weekly: ",
+        "message" to "Message",
+        "tone" to "Ringtone",
+        "settings" to "Language Settings",
+        "language" to "Choose Language",
+        "alarmSettings" to "Alarm Settings",
+        "alarmName" to "Alarm Name",
+        "selectTime" to "Select Time",
+        "alarmMessage" to "Alarm Message",
+        "repeatDays" to "Repeat days (none = one-time)",
+        "save" to "Save",
+        "cancel" to "Cancel",
+        "sunday" to "Sunday",
+        "monday" to "Monday",
+        "tuesday" to "Tuesday",
+        "wednesday" to "Wednesday",
+        "thursday" to "Thursday",
+        "friday" to "Friday",
+        "saturday" to "Saturday",
+        "defaultTone" to "Default",
+        "alarmTone" to "Alarm",
+        "brightTone" to "Bright",
+        "gentleTone" to "Gentle"
+    ),
+    "ms" to mapOf(
+        "manager" to "AlarmPad Pengurus",
+        "client" to "AlarmPad Pengguna",
+        "control" to "Pusat Kawalan Pengurus",
+        "clientAlarm" to "Penggera Pengguna",
+        "managerDesc" to "Urus pengguna yang dipasangkan dan penggera mereka",
+        "clientDesc" to "Tetapkan dan urus penggera sendiri",
+        "pairCode" to "Kod pasangan pengurus",
+        "connect" to "Sambung",
+        "disconnect" to "Putuskan / Tetapkan Semula",
+        "syncPending" to "Fungsi pasangan dan penyegerakan Firebase akan ditambah kemudian",
+        "localAlarms" to "Penggera Tempatan",
+        "empty" to "Belum ada penggera. Tekan + untuk menambah.",
+        "edit" to "Edit",
+        "delete" to "Padam",
+        "oneTime" to "Sekali sahaja",
+        "weekly" to "Ulangan mingguan: ",
+        "message" to "Mesej",
+        "tone" to "Nada dering",
+        "settings" to "Tetapan Bahasa",
+        "language" to "Pilih Bahasa",
+        "alarmSettings" to "Tetapan Penggera",
+        "alarmName" to "Nama Penggera",
+        "selectTime" to "Pilih Masa",
+        "alarmMessage" to "Mesej Penggera",
+        "repeatDays" to "Hari ulangan (kosong = sekali sahaja)",
+        "save" to "Simpan",
+        "cancel" to "Batal",
+        "sunday" to "Ahad",
+        "monday" to "Isnin",
+        "tuesday" to "Selasa",
+        "wednesday" to "Rabu",
+        "thursday" to "Khamis",
+        "friday" to "Jumaat",
+        "saturday" to "Sabtu",
+        "defaultTone" to "Biasa",
+        "alarmTone" to "Penggera",
+        "brightTone" to "Ceria",
+        "gentleTone" to "Lembut"
+    ),
+    "vi" to mapOf(
+        "manager" to "AlarmPad Quản lý",
+        "client" to "AlarmPad Thiết bị phụ",
+        "control" to "Trung tâm điều khiển",
+        "clientAlarm" to "Báo thức thiết bị phụ",
+        "managerDesc" to "Quản lý thiết bị đã ghép nối và báo thức",
+        "clientDesc" to "Tự tạo và quản lý báo thức của bạn",
+        "pairCode" to "Mã ghép nối thiết bị chính",
+        "connect" to "Kết nối",
+        "disconnect" to "Ngắt kết nối / Đặt lại",
+        "syncPending" to "Chức năng ghép nối và đồng bộ Firebase sẽ được bổ sung sau",
+        "localAlarms" to "Báo thức trên thiết bị",
+        "empty" to "Chưa có báo thức. Nhấn + để thêm.",
+        "edit" to "Sửa",
+        "delete" to "Xóa",
+        "oneTime" to "Một lần",
+        "weekly" to "Lặp lại hàng tuần: ",
+        "message" to "Tin nhắn",
+        "tone" to "Nhạc chuông",
+        "settings" to "Cài đặt ngôn ngữ",
+        "language" to "Chọn ngôn ngữ",
+        "alarmSettings" to "Cài đặt báo thức",
+        "alarmName" to "Tên báo thức",
+        "selectTime" to "Chọn giờ",
+        "alarmMessage" to "Tin nhắn báo thức",
+        "repeatDays" to "Ngày lặp lại (không chọn = một lần)",
+        "save" to "Lưu",
+        "cancel" to "Hủy",
+        "sunday" to "Chủ Nhật",
+        "monday" to "Thứ Hai",
+        "tuesday" to "Thứ Ba",
+        "wednesday" to "Thứ Tư",
+        "thursday" to "Thứ Năm",
+        "friday" to "Thứ Sáu",
+        "saturday" to "Thứ Bảy",
+        "defaultTone" to "Mặc định",
+        "alarmTone" to "Báo thức",
+        "brightTone" to "Tươi sáng",
+        "gentleTone" to "Nhẹ nhàng"
+    )
+)
+
+private fun tr(key: String, language: String): String {
+    return translations[language]?.get(key)
+        ?: translations["zh"]?.get(key)
+        ?: key
+}
+
+private fun dayName(day: Int, language: String): String {
+    val key = when (day) {
+        1 -> "sunday"
+        2 -> "monday"
+        3 -> "tuesday"
+        4 -> "wednesday"
+        5 -> "thursday"
+        6 -> "friday"
+        7 -> "saturday"
+        else -> return "?"
+    }
+    return tr(key, language)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AlarmPadScreen(this) }
+        setContent {
+            AlarmPadScreen(this)
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmPadScreen(activity: Activity) {
-    var alarms by remember { mutableStateOf(AlarmStore.load(activity).toList()) }
+    val preferences = remember {
+        activity.getSharedPreferences("alarmpad_settings", Activity.MODE_PRIVATE)
+    }
+
+    var language by remember {
+        mutableStateOf(
+            preferences.getString("language", "zh") ?: "zh"
+        )
+    }
+
+    var alarms by remember {
+        mutableStateOf(AlarmStore.load(activity).toList())
+    }
+
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var linkCode by remember { mutableStateOf("") }
+    var languageExpanded by remember { mutableStateOf(false) }
+
     val isManager = BuildConfig.APP_ROLE == "manager"
 
     fun persist(list: List<AlarmItem>) {
-        alarms=list
-        AlarmStore.save(activity,list)
-        list.forEach { AlarmScheduler.schedule(activity,it) }
+        alarms = list
+        AlarmStore.save(activity, list)
+
+        list.forEach { alarm ->
+            if (alarm.enabled) {
+                AlarmScheduler.schedule(activity, alarm)
+            } else {
+                AlarmScheduler.cancel(activity, alarm.id)
+            }
+        }
     }
 
     MaterialTheme {
-        Scaffold(topBar={ TopAppBar(title={ Text(if(isManager) "AlarmPad Manager" else "AlarmPad Client") }) },
-            floatingActionButton={ FloatingActionButton(onClick={ editing=null; showEditor=true }) { Text("+") } }) { pad ->
-            LazyColumn(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            tr(
+                                if (isManager) "manager" else "client",
+                                language
+                            )
+                        )
+                    }
+                )
+            },
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = {
+                        editing = null
+                        showEditor = true
+                    }
+                ) {
+                    Text("+")
+                }
+            }
+        ) { paddingValues ->
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(if(isManager) "主机控制中心" else "子机闹钟", style=MaterialTheme.typography.titleLarge)
-                            Text(if(isManager) "管理已配对子机；查看、编辑子机闹钟（Firebase 配对模块待接入）" else "子机可自主设置本地闹钟；连接主机后同步远程设置")
-                            OutlinedTextField(value=linkCode,onValueChange={linkCode=it},label={Text("配对码（界面占位）")},modifier=Modifier.fillMaxWidth())
-                            Row { Button(onClick={}) { Text("连接") }; Spacer(Modifier.width(8.dp)); OutlinedButton(onClick={linkCode=""}) { Text("断开/重置") } }
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                tr(
+                                    if (isManager) "control" else "clientAlarm",
+                                    language
+                                ),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+
+                            Text(
+                                tr(
+                                    if (isManager) "managerDesc" else "clientDesc",
+                                    language
+                                )
+                            )
+
+                            Text(
+                                tr("settings", language),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            ExposedDropdownMenuBox(
+                                expanded = languageExpanded,
+                                onExpandedChange = {
+                                    languageExpanded = it
+                                }
+                            ) {
+                                OutlinedTextField(
+                                    value = languageNames[language] ?: "简体中文",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = {
+                                        Text(tr("language", language))
+                                    },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = languageExpanded
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth()
+                                )
+
+                                ExposedDropdownMenu(
+                                    expanded = languageExpanded,
+                                    onDismissRequest = {
+                                        languageExpanded = false
+                                    }
+                                ) {
+                                    languageNames.forEach { (code, name) ->
+                                        DropdownMenuItem(
+                                            text = { Text(name) },
+                                            onClick = {
+                                                language = code
+                                                preferences.edit()
+                                                    .putString("language", code)
+                                                    .apply()
+                                                languageExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = linkCode,
+                                onValueChange = { linkCode = it },
+                                label = {
+                                    Text(tr("pairCode", language))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {},
+                                    enabled = linkCode.isNotBlank()
+                                ) {
+                                    Text(tr("connect", language))
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        linkCode = ""
+                                    }
+                                ) {
+                                    Text(tr("disconnect", language))
+                                }
+                            }
+
+                            Text(
+                                tr("syncPending", language),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 }
-                item { Text("本机闹钟", style=MaterialTheme.typography.titleMedium) }
-                items(alarms,key={it.id}) { alarm ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(alarm.timeText(),style=MaterialTheme.typography.headlineMedium)
-                                    Text(alarm.label)
-                                    Text(if(alarm.days.isEmpty()) "一次性" else "每周重复："+alarm.days.sorted().joinToString { dayName(it) })
-                                    if(alarm.message.isNotBlank()) Text("留言：${alarm.message}")
+
+                item {
+                    Text(
+                        tr("localAlarms", language),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                if (alarms.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                tr("empty", language),
+                                modifier = Modifier.padding(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                items(
+                    items = alarms,
+                    key = { it.id }
+                ) { alarm ->
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        alarm.timeText(),
+                                        style = MaterialTheme.typography.headlineMedium
+                                    )
+
+                                    Text(
+                                        alarm.label,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+
+                                    Text(
+                                        if (alarm.days.isEmpty()) {
+                                            tr("oneTime", language)
+                                        } else {
+                                            tr("weekly", language) +
+                                                alarm.days.sorted().joinToString {
+                                                    dayName(it, language)
+                                                }
+                                        }
+                                    )
+
+                                    if (alarm.message.isNotBlank()) {
+                                        Text(
+                                            "${tr("message", language)}: ${alarm.message}"
+                                        )
+                                    }
+
+                                    Text(
+                                        "${tr("tone", language)}: ${
+                                            toneName(alarm.tone, language)
+                                        }"
+                                    )
                                 }
-                                Switch(checked=alarm.enabled,onCheckedChange={ enabled ->
-                                    persist(alarms.map { if(it.id==alarm.id) it.copy(enabled=enabled) else it })
-                                })
+
+                                Switch(
+                                    checked = alarm.enabled,
+                                    onCheckedChange = { enabled ->
+                                        persist(
+                                            alarms.map {
+                                                if (it.id == alarm.id) {
+                                                    it.copy(enabled = enabled)
+                                                } else {
+                                                    it
+                                                }
+                                            }
+                                        )
+                                    }
+                                )
                             }
+
                             Row {
-                                TextButton(onClick={editing=alarm;showEditor=true}) { Text("编辑") }
-                                TextButton(onClick={persist(alarms.filterNot{it.id==alarm.id});AlarmScheduler.cancel(activity,alarm.id)}) { Text("删除") }
+                                TextButton(
+                                    onClick = {
+                                        editing = alarm
+                                        showEditor = true
+                                    }
+                                ) {
+                                    Text(tr("edit", language))
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        persist(
+                                            alarms.filterNot {
+                                                it.id == alarm.id
+                                            }
+                                        )
+                                    }
+                                ) {
+                                    Text(tr("delete", language))
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        if(showEditor) {
-            AlarmEditor(initial=editing,onDismiss={showEditor=false},onSave={ item ->
-                val updated=if(editing==null) alarms+item else alarms.map{if(it.id==item.id)item else it}
-                persist(updated); showEditor=false
-            })
+
+        if (showEditor) {
+            AlarmEditor(
+                activity = activity,
+                initial = editing,
+                language = language,
+                onDismiss = {
+                    showEditor = false
+                },
+                onSave = { item ->
+                    val updated = if (editing == null) {
+                        alarms + item
+                    } else {
+                        alarms.map {
+                            if (it.id == item.id) item else it
+                        }
+                    }
+
+                    persist(updated)
+                    showEditor = false
+                }
+            )
         }
     }
 }
 
-@Composable
-fun AlarmEditor(initial: AlarmItem?, onDismiss:()->Unit, onSave:(AlarmItem)->Unit) {
-    var label by remember { mutableStateOf(initial?.label ?: "Alarm") }
-    var hour by remember { mutableIntStateOf(initial?.hour ?: 7) }
-    var minute by remember { mutableIntStateOf(initial?.minute ?: 0) }
-    var message by remember { mutableStateOf(initial?.message ?: "") }
-    var days by remember { mutableStateOf(initial?.days ?: emptySet()) }
-    var tone by remember { mutableStateOf(initial?.tone ?: "Default") }
-    val weekdayNames=listOf("日","一","二","三","四","五","六")
-    AlertDialog(onDismissRequest=onDismiss,title={Text("设置闹钟")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(label,onValueChange={label=it},label={Text("名称")})
-            Button(onClick={
-                val c=Calendar.getInstance()
-                TimePickerDialog(null,{_,h,m->hour=h;minute=m},hour,minute,true).show()
-            }) { Text("时间 %02d:%02d".format(hour,minute)) }
-            OutlinedTextField(message,onValueChange={message=it},label={Text("留言")})
-            Text("重复星期（不选为一次性）")
-            Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                (1..7).forEach { d ->
-                    FilterChip(selected=d in days,onClick={days=if(d in days) days-d else days+d},label={Text(weekdayNames[d-1])})
-                }
-            }
-            var toneExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(expanded=toneExpanded,onExpandedChange={toneExpanded=it}) {
-                OutlinedTextField(tone,{tone=it},readOnly=true,label={Text("铃声")},modifier=Modifier.menuAnchor())
-                ExposedDropdownMenu(expanded=toneExpanded,onDismissRequest={toneExpanded=false}) {
-                    listOf("Default","Alarm","Bright","Gentle").forEach { DropdownMenuItem(text={Text(it)},onClick={tone=it;toneExpanded=false}) }
-                }
-            }
-        }
-    },confirmButton={Button(onClick={onSave(AlarmItem(initial?.id ?: UUID.randomUUID().toString(),label,hour,minute,days,true,message,tone))}){Text("保存")} },
-        dismissButton={TextButton(onClick=onDismiss){Text("取消")}})
+private fun toneName(tone: String, language: String): String {
+    val key = when (tone) {
+        "Default" -> "defaultTone"
+        "Alarm" -> "alarmTone"
+        "Bright" -> "brightTone"
+        "Gentle" -> "gentleTone"
+        else -> return tone
+    }
+    return tr(key, language)
 }
 
-fun dayName(d:Int)=when(d){1->"星期日";2->"星期一";3->"星期二";4->"星期三";5->"星期四";6->"星期五";7->"星期六";else->"?"}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlarmEditor(
+    activity: Activity,
+    initial: AlarmItem?,
+    language: String,
+    onDismiss: () -> Unit,
+    onSave: (AlarmItem) -> Unit
+) {
+    var label by remember {
+        mutableStateOf(initial?.label ?: "Alarm")
+    }
+
+    var hour by remember {
+        mutableIntStateOf(initial?.hour ?: 7)
+    }
+
+    var minute by remember {
+        mutableIntStateOf(initial?.minute ?: 0)
+    }
+
+    var message by remember {
+        mutableStateOf(initial?.message ?: "")
+    }
+
+    var days by remember {
+        mutableStateOf(initial?.days ?: emptySet())
+    }
+
+    var tone by remember {
+        mutableStateOf(initial?.tone ?: "Default")
+    }
+
+    var toneExpanded by remember {
+        mutableStateOf(false)
+    }
+
+    val weekdayNames = (1..7).map {
+        dayName(it, language)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(tr("alarmSettings", language))
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = {
+                        Text(tr("alarmName", language))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = {
+                        TimePickerDialog(
+                            activity,
+                            { _, selectedHour, selectedMinute ->
+                                hour = selectedHour
+                                minute = selectedMinute
+                            },
+                            hour,
+                            minute,
+                            true
+                        ).show()
+                    }
+                ) {
+                    Text(
+                        "${tr("selectTime", language)} %02d:%02d".format(
+                            hour,
+                            minute
+                        )
+                    )
+                }
+
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it },
+                    label = {
+                        Text(tr("alarmMessage", language))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(tr("repeatDays", language))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    (1..7).forEach { day ->
+                        FilterChip(
+                            selected = day in days,
+                            onClick = {
+                                days = if (day in days) {
+                                    days - day
+                                } else {
+                                    days + day
+                                }
+                            },
+                            label = {
+                                Text(weekdayNames[day - 1])
+                            }
+                        )
+                    }
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = toneExpanded,
+                    onExpandedChange = {
+                        toneExpanded = it
+                    }
+                ) {
+                    OutlinedTextField(
+                        value = toneName(tone, language),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = {
+                            Text(tr("tone", language))
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(
+                                expanded = toneExpanded
+                            )
+                        },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = toneExpanded,
+                        onDismissRequest = {
+                            toneExpanded = false
+                        }
+                    ) {
+                        listOf(
+                            "Default",
+                            "Alarm",
+                            "Bright",
+                            "Gentle"
+                        ).forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(toneName(option, language))
+                                },
+                                onClick = {
+                                    tone = option
+                                    toneExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        AlarmItem(
+                            initial?.id ?: UUID.randomUUID().toString(),
+                            label,
+                            hour,
+                            minute,
+                            days,
+                            true,
+                            message,
+                            tone
+                        )
+                    )
+                }
+            ) {
+                Text(tr("save", language))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(tr("cancel", language))
+            }
+        }
+    )
+}
