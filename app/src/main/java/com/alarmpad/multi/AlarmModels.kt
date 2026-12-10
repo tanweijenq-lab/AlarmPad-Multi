@@ -13,5 +13,5 @@ data class AlarmItem(
     val source: String = "LOCAL",
     val snoozeMinutes: Int = 5
 ) {
-    fun timeText(): String = "%02d:%02d".format(hour, minute)
+    fun timeText(): String = "%02d:%02d %s".format(if (hour % 12 == 0) 12 else hour % 12, minute, if (hour < 12) "AM" else "PM")
 }
