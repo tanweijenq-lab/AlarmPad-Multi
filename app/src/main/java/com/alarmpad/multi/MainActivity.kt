@@ -23,6 +23,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
+import kotlinx.coroutines.delay
 import java.util.UUID
 
 private val languageNames = mapOf(
@@ -258,6 +259,14 @@ fun AlarmPadScreen(activity: Activity) {
     var members by remember { mutableStateOf<List<AlarmCloud.DeviceMember>>(emptyList()) }
     var languageExpanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var clockNow by remember { mutableStateOf(Calendar.getInstance()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            clockNow = Calendar.getInstance()
+            delay(1000)
+        }
+    }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
     val visibleAlarms = alarms
@@ -359,6 +368,37 @@ fun AlarmPadScreen(activity: Activity) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF102B4B)),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(if (isManager) "MANAGER • CONTROL" else "VIEWER • DISPLAY", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFF9FC8FF))
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "%02d:%02d".format(
+                                        (clockNow.get(Calendar.HOUR_OF_DAY) % 12).let { if (it == 0) 12 else it },
+                                        clockNow.get(Calendar.MINUTE)
+                                    ),
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = androidx.compose.ui.graphics.Color.White
+                                )
+                                Text(if (clockNow.get(Calendar.HOUR_OF_DAY) < 12) "AM" else "PM", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color(0xFF8CC8FF), modifier = Modifier.padding(bottom = 8.dp))
+                            }
+                            Text(
+                                "%02d/%02d/%04d".format(clockNow.get(Calendar.DAY_OF_MONTH), clockNow.get(Calendar.MONTH) + 1, clockNow.get(Calendar.YEAR)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = androidx.compose.ui.graphics.Color(0xFFB7CBE4)
+                            )
+                        }
+                    }
+                }
 
                 item {
                     Card(
@@ -597,12 +637,27 @@ fun AlarmPadScreen(activity: Activity) {
                         Text(if (isManager) "Generate pairing code" else tr("connect", language))
                     }
                     OutlinedButton(onClick = {
-                        if (familyId.isNotBlank()) AlarmCloud.disconnect(familyId) { err ->
-                            activity.runOnUiThread { cloudStatus = err ?: "Disconnected" }
+                        if (isManager && familyId.isNotBlank()) {
+                            members.filter { it.role == "client" && it.active }.forEach { device ->
+                                AlarmCloud.setMemberActive(familyId, device.uid, false) { }
+                            }
+                            AlarmCloud.renewPairCode(familyId) { code, err ->
+                                activity.runOnUiThread {
+                                    if (code != null) {
+                                        generatedCode = code
+                                        preferences.edit().putString("pairCode", code).apply()
+                                        cloudStatus = "All Viewer devices disconnected. New code generated."
+                                    } else cloudStatus = err ?: "Reset failed"
+                                }
+                            }
+                        } else {
+                            if (familyId.isNotBlank()) AlarmCloud.disconnect(familyId) { err ->
+                                activity.runOnUiThread { cloudStatus = err ?: "Disconnected" }
+                            }
+                            familyId = ""; linkCode = ""
+                            preferences.edit().remove("familyId").apply()
                         }
-                        familyId = ""; generatedCode = ""; linkCode = ""
-                        preferences.edit().remove("familyId").remove("pairCode").apply()
-                    }) { Text(tr("disconnect", language)) }
+                    }) { Text(if (isManager) "Disconnect all / Reset code" else tr("disconnect", language)) }
                 }
                 if (isManager && generatedCode.isNotBlank()) {
                     Text("PAIRING CODE", style = MaterialTheme.typography.labelMedium)
