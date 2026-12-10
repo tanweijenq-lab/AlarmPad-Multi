@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
@@ -237,6 +238,9 @@ fun AlarmPadScreen(activity: Activity) {
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var linkCode by remember { mutableStateOf("") }
     var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
+    var cloudStatus by remember { mutableStateOf("Ready") }
+    var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
+    var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
     var cloudStatus by remember { mutableStateOf("Firebase ready / waiting for pairing") }
     var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
     var languageExpanded by remember { mutableStateOf(false) }
@@ -362,39 +366,52 @@ fun AlarmPadScreen(activity: Activity) {
                                 }
                             }
 
-                            OutlinedTextField(
-                                value = linkCode,
-                                onValueChange = { linkCode = it },
-                                label = {
-                                    Text(tr("pairCode", language))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = {},
-                                    enabled = linkCode.isNotBlank()
-                                ) {
-                                    Text(tr("connect", language))
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        linkCode = ""
-                                    }
-                                ) {
-                                    Text(tr("disconnect", language))
-                                }
+                                                        if (!isManager) {
+                                OutlinedTextField(value = linkCode, onValueChange = { linkCode = it.uppercase() },
+                                    label = { Text(tr("pairCode", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             }
-
-                            Text(
-                                tr("syncPending", language),
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    if (isManager) {
+                                        cloudStatus = "Creating family..."
+                                        AlarmCloud.createManager { result, err ->
+                                            activity.runOnUiThread {
+                                                if (result != null) {
+                                                    val parts = result.split("|")
+                                                    familyId = parts[0]; generatedCode = parts[1]
+                                                    preferences.edit().putString("familyId", familyId).putString("pairCode", generatedCode).apply()
+                                                    cloudStatus = "Family created. Share code with Client."
+                                                } else cloudStatus = err ?: "Create failed"
+                                            }
+                                        }
+                                    } else {
+                                        cloudStatus = "Joining..."
+                                        AlarmCloud.joinClient(linkCode) { result, err ->
+                                            activity.runOnUiThread {
+                                                if (result != null) {
+                                                    familyId = result; preferences.edit().putString("familyId", result).apply()
+                                                    cloudStatus = "Connected"
+                                                } else cloudStatus = err ?: "Join failed"
+                                            }
+                                        }
+                                    }
+                                }, enabled = isManager || linkCode.isNotBlank()) {
+                                    Text(if (isManager) "Generate pairing code" else tr("connect", language))
+                                }
+                                OutlinedButton(onClick = {
+                                    if (familyId.isNotBlank()) AlarmCloud.disconnect(familyId) { err ->
+                                        activity.runOnUiThread { cloudStatus = err ?: "Disconnected" }
+                                    }
+                                    familyId = ""; generatedCode = ""; linkCode = ""
+                                    preferences.edit().remove("familyId").remove("pairCode").apply()
+                                }) { Text(tr("disconnect", language)) }
+                            }
+                            if (isManager && generatedCode.isNotBlank()) {
+                                Text("PAIRING CODE", style = MaterialTheme.typography.labelMedium)
+                                Text(generatedCode, style = MaterialTheme.typography.headlineLarge)
+                            }
+                            Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
+                            if (familyId.isNotBlank()) Text("Family ID: ${familyId.take(8)}…", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
