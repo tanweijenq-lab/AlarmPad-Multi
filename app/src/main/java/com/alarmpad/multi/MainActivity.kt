@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
@@ -250,6 +251,7 @@ fun AlarmPadScreen(activity: Activity) {
     fun persist(list: List<AlarmItem>) {
         alarms = list
         AlarmStore.save(activity, list)
+        if (familyId.isNotBlank()) list.forEach { AlarmCloud.saveAlarm(familyId, it) }
 
         list.forEach { alarm ->
             if (alarm.enabled) {
@@ -260,7 +262,30 @@ fun AlarmPadScreen(activity: Activity) {
         }
     }
 
-    MaterialTheme {
+    DisposableEffect(familyId) {
+        var registration: ListenerRegistration? = null
+        if (familyId.isNotBlank()) {
+            registration = AlarmCloud.listen(familyId, { cloudItems ->
+                activity.runOnUiThread {
+                    alarms = cloudItems
+                    AlarmStore.save(activity, cloudItems)
+                    cloudItems.forEach { if (it.enabled) AlarmScheduler.schedule(activity, it) else AlarmScheduler.cancel(activity, it.id) }
+                    cloudStatus = "Live sync • ${cloudItems.size} alarms"
+                }
+            }, { error -> activity.runOnUiThread { cloudStatus = error } })
+        }
+        onDispose { registration?.remove() }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFF6FA8FF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF8CC8FF),
+        background = androidx.compose.ui.graphics.Color(0xFF071426),
+        surface = androidx.compose.ui.graphics.Color(0xFF10243B),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF061225),
+        onBackground = androidx.compose.ui.graphics.Color(0xFFEAF2FF),
+        onSurface = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
+    )) {
         Scaffold(
             topBar = {
                 TopAppBar(
