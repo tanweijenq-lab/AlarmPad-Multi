@@ -263,7 +263,11 @@ fun AlarmPadScreen(activity: Activity) {
         }
     }
 
-    DisposableEffect(familyId) {\n        var memberRegistration: ListenerRegistration? = null\n        if (familyId.isNotBlank() && isManager) {\n            memberRegistration = AlarmCloud.listenMembers(familyId, { found -> activity.runOnUiThread { members = found } }, { error -> activity.runOnUiThread { cloudStatus = error } })\n        }
+    DisposableEffect(familyId) {
+        var memberRegistration: ListenerRegistration? = null
+        if (familyId.isNotBlank() && isManager) {
+            memberRegistration = AlarmCloud.listenMembers(familyId, { found -> activity.runOnUiThread { members = found } }, { error -> activity.runOnUiThread { cloudStatus = error } })
+        }
         var registration: ListenerRegistration? = null
         if (familyId.isNotBlank()) {
             registration = AlarmCloud.listen(familyId, { cloudItems ->
