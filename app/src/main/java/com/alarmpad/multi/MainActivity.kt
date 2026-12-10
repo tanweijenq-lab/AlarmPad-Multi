@@ -508,7 +508,7 @@ fun AlarmPadScreen(activity: Activity) {
                 }
 
                 items(
-                    items = alarms,
+                    items = visibleAlarms,
                     key = { it.id }
                 ) { alarm ->
 
