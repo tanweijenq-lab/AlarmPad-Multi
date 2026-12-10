@@ -248,7 +248,7 @@ fun AlarmPadScreen(activity: Activity) {
     var languageExpanded by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
-    val visibleAlarms = if (familyId.isBlank() || isManager) alarms else alarms.filter { it.ownerDevice == AlarmCloud.currentUid() }
+    val visibleAlarms = if (isManager) alarms else alarms.filter { it.ownerDevice == AlarmCloud.currentUid() || (familyId.isBlank() && it.ownerDevice == "This phone") }
 
     fun persist(list: List<AlarmItem>) {
         alarms = list
@@ -258,7 +258,7 @@ fun AlarmPadScreen(activity: Activity) {
 
         val uid = AlarmCloud.currentUid()
         list.forEach { alarm ->
-            val mine = familyId.isBlank() || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
+            val mine = (familyId.isBlank() && (isManager || alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
             if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
         }
     }
