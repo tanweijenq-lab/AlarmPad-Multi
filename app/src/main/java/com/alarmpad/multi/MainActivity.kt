@@ -239,10 +239,7 @@ fun AlarmPadScreen(activity: Activity) {
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var linkCode by remember { mutableStateOf("") }
     var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
-    var cloudStatus by remember { mutableStateOf("Ready") }
-    var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
-    var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
-    var cloudStatus by remember { mutableStateOf("Firebase ready / waiting for pairing") }
+    var cloudStatus by remember { mutableStateOf("Firebase pairing status") }
     var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
     var languageExpanded by remember { mutableStateOf(false) }
 
@@ -542,11 +539,8 @@ fun AlarmPadScreen(activity: Activity) {
 
                                 TextButton(
                                     onClick = {
-                                        persist(
-                                            alarms.filterNot {
-                                                it.id == alarm.id
-                                            }
-                                        )
+                                        persist(alarms.filterNot { it.id == alarm.id })
+                                        if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, alarm.id)
                                     }
                                 ) {
                                     Text(tr("delete", language))
