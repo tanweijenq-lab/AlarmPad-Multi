@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
@@ -235,6 +236,9 @@ fun AlarmPadScreen(activity: Activity) {
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var linkCode by remember { mutableStateOf("") }
+    var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
+    var cloudStatus by remember { mutableStateOf("Firebase ready / waiting for pairing") }
+    var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
     var languageExpanded by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
