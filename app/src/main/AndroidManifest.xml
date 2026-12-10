@@ -8,7 +8,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:allowBackup="true"
-        android:label="AlarmPad Multi"\n        android:icon="@drawable/ic_alarm_pad"
+        android:label="AlarmPad Multi"
+        android:icon="@drawable/ic_alarm_pad"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".AlarmRingActivity" android:exported="false"
