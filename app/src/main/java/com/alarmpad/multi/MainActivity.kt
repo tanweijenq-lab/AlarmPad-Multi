@@ -257,7 +257,7 @@ fun AlarmPadScreen(activity: Activity) {
     var languageExpanded by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
-    val visibleAlarms = if (isManager) alarms else alarms.filter { it.ownerDevice == AlarmCloud.currentUid() || (familyId.isBlank() && it.ownerDevice == "This phone") }
+    val visibleAlarms = alarms
 
     fun persist(list: List<AlarmItem>) {
         alarms = list
@@ -331,13 +331,15 @@ fun AlarmPadScreen(activity: Activity) {
                 )
             },
             floatingActionButton = {
-                FloatingActionButton(
-                    onClick = {
-                        editing = null
-                        showEditor = true
+                if (isManager) {
+                    FloatingActionButton(
+                        onClick = {
+                            editing = null
+                            showEditor = true
+                        }
+                    ) {
+                        Text("+")
                     }
-                ) {
-                    Text("+")
                 }
             }
         ) { paddingValues ->
@@ -577,36 +579,37 @@ fun AlarmPadScreen(activity: Activity) {
                                 Switch(
                                     checked = alarm.enabled,
                                     onCheckedChange = { enabled ->
-                                        persist(
-                                            alarms.map {
-                                                if (it.id == alarm.id) {
-                                                    it.copy(enabled = enabled)
-                                                } else {
-                                                    it
+                                        if (isManager) {
+                                            persist(
+                                                alarms.map {
+                                                    if (it.id == alarm.id) it.copy(enabled = enabled) else it
                                                 }
-                                            }
-                                        )
-                                    }
+                                            )
+                                        }
+                                    },
+                                    enabled = isManager
                                 )
                             }
 
-                            Row {
-                                TextButton(
-                                    onClick = {
-                                        editing = alarm
-                                        showEditor = true
+                            if (isManager) {
+                                Row {
+                                    TextButton(
+                                        onClick = {
+                                            editing = alarm
+                                            showEditor = true
+                                        }
+                                    ) {
+                                        Text(tr("edit", language))
                                     }
-                                ) {
-                                    Text(tr("edit", language))
-                                }
 
-                                TextButton(
-                                    onClick = {
-                                        persist(alarms.filterNot { it.id == alarm.id })
-                                        if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, alarm.id)
+                                    TextButton(
+                                        onClick = {
+                                            persist(alarms.filterNot { it.id == alarm.id })
+                                            if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, alarm.id)
+                                        }
+                                    ) {
+                                        Text(tr("delete", language))
                                     }
-                                ) {
-                                    Text(tr("delete", language))
                                 }
                             }
                         }
@@ -733,15 +736,29 @@ fun AlarmEditor(
                             },
                             hour,
                             minute,
-                            true
+                            false
                         ).show()
                     }
                 ) {
                     Text(
-                        "${tr("selectTime", language)} %02d:%02d".format(
-                            hour,
-                            minute
+                        "%02d:%02d %s".format(
+                            if (hour % 12 == 0) 12 else hour % 12,
+                            minute,
+                            if (hour < 12) "AM" else "PM"
                         )
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(
+                        selected = hour < 12,
+                        onClick = { hour = hour % 12 },
+                        label = { Text("AM") }
+                    )
+                    FilterChip(
+                        selected = hour >= 12,
+                        onClick = { hour = (hour % 12) + 12 },
+                        label = { Text("PM") }
                     )
                 }
 
