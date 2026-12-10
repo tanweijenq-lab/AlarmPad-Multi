@@ -37,7 +37,18 @@ object AlarmScheduler {
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi)
     }
 
-    fun rescheduleAll(context: Context) = AlarmStore.load(context).forEach { schedule(context, it) }
+    fun rescheduleAll(context: Context) {
+        val prefs = context.getSharedPreferences("alarmpad_settings", Context.MODE_PRIVATE)
+        val familyId = prefs.getString("familyId", "") ?: ""
+        val uid = prefs.getString("deviceUid", "") ?: ""
+        val all = AlarmStore.load(context)
+        all.forEach { alarm ->
+            val mine = familyId.isBlank() ||
+                (BuildConfig.APP_ROLE == "manager" && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) ||
+                (BuildConfig.APP_ROLE == "client" && uid.isNotBlank() && alarm.ownerDevice == uid)
+            if (mine && alarm.enabled) schedule(context, alarm) else cancel(context, alarm.id)
+        }
+    }
 
     private fun nextOccurrence(a: AlarmItem): Calendar {
         val now = Calendar.getInstance()
