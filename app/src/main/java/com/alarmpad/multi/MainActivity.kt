@@ -252,13 +252,24 @@ fun AlarmPadScreen(activity: Activity) {
     fun persist(list: List<AlarmItem>) {
         alarms = list
         AlarmStore.save(activity, list)
-        if (familyId.isNotBlank()) list.forEach { AlarmCloud.saveAlarm(familyId, it) }
+        val uid = AlarmCloud.currentUid()
+        if (familyId.isNotBlank()) list.filter { isManager || it.ownerDevice == uid }.forEach { AlarmCloud.saveAlarm(familyId, it) }
 
         val uid = AlarmCloud.currentUid()
         list.forEach { alarm ->
             val mine = familyId.isBlank() || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
             if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
         }
+    }
+
+    DisposableEffect(Unit) {
+        AlarmCloud.ensureAuth { uid, error ->
+            activity.runOnUiThread {
+                if (uid != null) preferences.edit().putString("deviceUid", uid).apply()
+                else cloudStatus = error ?: "Authentication pending"
+            }
+        }
+        onDispose { }
     }
 
     DisposableEffect(familyId) {
@@ -457,7 +468,7 @@ fun AlarmPadScreen(activity: Activity) {
                                         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(device.name, style = MaterialTheme.typography.titleSmall)
-                                                Text(if (device.active) "Connected / active" else "Disconnected", style = MaterialTheme.typography.bodySmall)
+                                                Text(if (device.active) "Pairing enabled" else "Pairing disabled", style = MaterialTheme.typography.bodySmall)
                                                 Text(device.uid.take(10), style = MaterialTheme.typography.labelSmall)
                                             }
                                             TextButton(onClick = {
