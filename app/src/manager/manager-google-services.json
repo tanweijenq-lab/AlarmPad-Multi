@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "815719715321",
+    "project_id": "alarmpad-multi",
+    "storage_bucket": "alarmpad-multi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:815719715321:android:0a48161f3e0b4712cfad28",
+        "android_client_info": {
+          "package_name": "com.alarmpad.multi.client"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5mcRJmwYOQ4BuPAtkoupYcLydXwG1ezw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:815719715321:android:3faeb05074f6fccdcfad28",
+        "android_client_info": {
+          "package_name": "com.alarmpad.multi.manager"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5mcRJmwYOQ4BuPAtkoupYcLydXwG1ezw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
