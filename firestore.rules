@@ -47,7 +47,16 @@ service cloud.firestore {
       }
       match /alarms/{alarmId} {
         allow read: if member(familyId);
-        allow create, update, delete: if member(familyId) && manager(familyId);
+        // Manager can manage every alarm. A client can manage only alarms owned by its UID.
+        allow create: if member(familyId)
+          && (manager(familyId) || request.resource.data.ownerDevice == request.auth.uid);
+        allow update: if member(familyId)
+          && (manager(familyId) || (
+            resource.data.ownerDevice == request.auth.uid
+            && request.resource.data.ownerDevice == request.auth.uid
+          ));
+        allow delete: if member(familyId)
+          && (manager(familyId) || resource.data.ownerDevice == request.auth.uid);
       }
     }
   }
