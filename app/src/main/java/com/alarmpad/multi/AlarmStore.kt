@@ -22,7 +22,7 @@ object AlarmStore {
                 hour=o.optInt("hour",7), minute=o.optInt("minute",0), days=days,
                 enabled=o.optBoolean("enabled",true), message=o.optString("message",""),
                 tone=o.optString("tone","Default"), ownerDevice=o.optString("ownerDevice","This phone"),
-                source=o.optString("source","LOCAL")
+                source=o.optString("source","LOCAL"), snoozeMinutes=o.optInt("snoozeMinutes",5)
             )
         }
         return result
@@ -36,7 +36,7 @@ object AlarmStore {
             arr.put(JSONObject().apply {
                 put("id",a.id); put("label",a.label); put("hour",a.hour); put("minute",a.minute)
                 put("days",days); put("enabled",a.enabled); put("message",a.message); put("tone",a.tone)
-                put("ownerDevice",a.ownerDevice); put("source",a.source)
+                put("ownerDevice",a.ownerDevice); put("source",a.source); put("snoozeMinutes",a.snoozeMinutes)
             })
         }
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY,arr.toString()).apply()
