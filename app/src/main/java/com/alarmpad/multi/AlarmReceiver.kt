@@ -18,7 +18,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val ring = Intent(context, AlarmRingActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("label",label); putExtra("message",message); putExtra("tone",intent.getStringExtra("tone"))
+            putExtra("label",label); putExtra("message",message); putExtra("tone",intent.getStringExtra("tone")); putExtra("ownerDevice",intent.getStringExtra("ownerDevice")); putExtra("source",intent.getStringExtra("source")); putExtra("snoozeMinutes",intent.getIntExtra("snoozeMinutes",5)); putExtra("language",context.getSharedPreferences("alarmpad_settings", Context.MODE_PRIVATE).getString("language", "zh"))
         }
         try { context.startActivity(ring) } catch (_: Exception) { }
 
@@ -42,6 +42,8 @@ class AlarmReceiver : BroadcastReceiver() {
         else {
             AlarmScheduler.cancel(context,id)
             AlarmStore.save(context,all.filterNot { it.id==id })
+            val familyId = context.getSharedPreferences("alarmpad_settings", Context.MODE_PRIVATE).getString("familyId", "") ?: ""
+            if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, id)
         }
     }
 }

@@ -3,14 +3,21 @@ package com.alarmpad.multi
 
 import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.media.RingtoneManager
+import android.media.Ringtone
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
@@ -62,7 +69,9 @@ private val translations = mapOf(
         "defaultTone" to "标准",
         "alarmTone" to "闹钟",
         "brightTone" to "明亮",
-        "gentleTone" to "柔和"
+        "gentleTone" to "柔和",
+        "daily" to "每天", "weekdays" to "工作日", "weekend" to "周末", "once" to "一次",
+        "snooze" to "稍后提醒", "snoozeMinutes" to "稍后提醒分钟数", "preview" to "试听铃声", "stopPreview" to "停止试听"
     ),
     "en" to mapOf(
         "manager" to "AlarmPad Manager",
@@ -102,7 +111,9 @@ private val translations = mapOf(
         "defaultTone" to "Default",
         "alarmTone" to "Alarm",
         "brightTone" to "Bright",
-        "gentleTone" to "Gentle"
+        "gentleTone" to "Gentle",
+        "daily" to "Daily", "weekdays" to "Weekdays", "weekend" to "Weekend", "once" to "Once",
+        "snooze" to "Snooze", "snoozeMinutes" to "Snooze duration", "preview" to "Preview ringtone", "stopPreview" to "Stop preview"
     ),
     "ms" to mapOf(
         "manager" to "AlarmPad Pengurus",
@@ -142,7 +153,9 @@ private val translations = mapOf(
         "defaultTone" to "Biasa",
         "alarmTone" to "Penggera",
         "brightTone" to "Ceria",
-        "gentleTone" to "Lembut"
+        "gentleTone" to "Lembut",
+        "daily" to "Setiap hari", "weekdays" to "Hari bekerja", "weekend" to "Hujung minggu", "once" to "Sekali",
+        "snooze" to "Tunda", "snoozeMinutes" to "Tempoh tunda", "preview" to "Dengar nada", "stopPreview" to "Henti pratonton"
     ),
     "vi" to mapOf(
         "manager" to "AlarmPad Quản lý",
@@ -182,7 +195,9 @@ private val translations = mapOf(
         "defaultTone" to "Mặc định",
         "alarmTone" to "Báo thức",
         "brightTone" to "Tươi sáng",
-        "gentleTone" to "Nhẹ nhàng"
+        "gentleTone" to "Nhẹ nhàng",
+        "daily" to "Hằng ngày", "weekdays" to "Ngày trong tuần", "weekend" to "Cuối tuần", "once" to "Một lần",
+        "snooze" to "Báo lại", "snoozeMinutes" to "Thời gian báo lại", "preview" to "Nghe thử", "stopPreview" to "Dừng nghe thử"
     )
 )
 
@@ -235,27 +250,76 @@ fun AlarmPadScreen(activity: Activity) {
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var linkCode by remember { mutableStateOf("") }
+    var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
+    var cloudStatus by remember { mutableStateOf("Firebase pairing status") }
+    var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
+    var members by remember { mutableStateOf<List<AlarmCloud.DeviceMember>>(emptyList()) }
     var languageExpanded by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
+    val visibleAlarms = if (isManager) alarms else alarms.filter { it.ownerDevice == AlarmCloud.currentUid() || (familyId.isBlank() && it.ownerDevice == "This phone") }
 
     fun persist(list: List<AlarmItem>) {
         alarms = list
         AlarmStore.save(activity, list)
-
+        val uid = AlarmCloud.currentUid()
+        if (familyId.isNotBlank()) list.filter { isManager || it.ownerDevice == uid }.forEach { AlarmCloud.saveAlarm(familyId, it) }
         list.forEach { alarm ->
-            if (alarm.enabled) {
-                AlarmScheduler.schedule(activity, alarm)
-            } else {
-                AlarmScheduler.cancel(activity, alarm.id)
-            }
+            val mine = (familyId.isBlank() && (isManager || alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
+            if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
         }
     }
 
-    MaterialTheme {
+    DisposableEffect(Unit) {
+        AlarmCloud.ensureAuth { uid, error ->
+            activity.runOnUiThread {
+                if (uid != null) preferences.edit().putString("deviceUid", uid).apply()
+                else cloudStatus = error ?: "Authentication pending"
+            }
+        }
+        onDispose { }
+    }
+
+    DisposableEffect(familyId) {
+        var memberRegistration: ListenerRegistration? = null
+        if (familyId.isNotBlank() && isManager) {
+            memberRegistration = AlarmCloud.listenMembers(familyId, { found -> activity.runOnUiThread { members = found } }, { error -> activity.runOnUiThread { cloudStatus = error } })
+        }
+        var registration: ListenerRegistration? = null
+        if (familyId.isNotBlank()) {
+            registration = AlarmCloud.listen(familyId, { cloudItems ->
+                activity.runOnUiThread {
+                    alarms = cloudItems
+                    AlarmStore.save(activity, cloudItems)
+                    val uid = AlarmCloud.currentUid()
+                    cloudItems.forEach { alarm ->
+                        val mine = (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
+                        if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
+                    }
+                    cloudStatus = "Live sync • ${cloudItems.size} alarms"
+                }
+            }, { error -> activity.runOnUiThread { cloudStatus = error } })
+        }
+        onDispose { registration?.remove(); memberRegistration?.remove() }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFF6FA8FF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF8CC8FF),
+        background = androidx.compose.ui.graphics.Color(0xFF071426),
+        surface = androidx.compose.ui.graphics.Color(0xFF10243B),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF061225),
+        onBackground = androidx.compose.ui.graphics.Color(0xFFEAF2FF),
+        onSurface = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
+    )) {
         Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color(0xFF071426),
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color(0xFF0B1D34),
+                        titleContentColor = androidx.compose.ui.graphics.Color.White
+                    ),
                     title = {
                         Text(
                             tr(
@@ -288,6 +352,7 @@ fun AlarmPadScreen(activity: Activity) {
 
                 item {
                     Card(
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -358,39 +423,79 @@ fun AlarmPadScreen(activity: Activity) {
                                 }
                             }
 
-                            OutlinedTextField(
-                                value = linkCode,
-                                onValueChange = { linkCode = it },
-                                label = {
-                                    Text(tr("pairCode", language))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = {},
-                                    enabled = linkCode.isNotBlank()
-                                ) {
-                                    Text(tr("connect", language))
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        linkCode = ""
+                                                        if (!isManager) {
+                                OutlinedTextField(value = linkCode, onValueChange = { linkCode = it.uppercase() },
+                                    label = { Text(tr("pairCode", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    if (isManager) {
+                                        cloudStatus = "Creating family..."
+                                        AlarmCloud.createManager { result, err ->
+                                            activity.runOnUiThread {
+                                                if (result != null) {
+                                                    val parts = result.split("|")
+                                                    familyId = parts[0]; generatedCode = parts[1]
+                                                    preferences.edit().putString("familyId", familyId).putString("pairCode", generatedCode).apply()
+                                                    cloudStatus = "Family created. Share code with Client."
+                                                } else cloudStatus = err ?: "Create failed"
+                                            }
+                                        }
+                                    } else {
+                                        cloudStatus = "Joining..."
+                                        AlarmCloud.joinClient(linkCode) { result, err ->
+                                            activity.runOnUiThread {
+                                                if (result != null) {
+                                                    familyId = result; preferences.edit().putString("familyId", result).apply()
+                                                    cloudStatus = "Connected"
+                                                } else cloudStatus = err ?: "Join failed"
+                                            }
+                                        }
                                     }
-                                ) {
-                                    Text(tr("disconnect", language))
+                                }, enabled = isManager || linkCode.isNotBlank()) {
+                                    Text(if (isManager) "Generate pairing code" else tr("connect", language))
+                                }
+                                OutlinedButton(onClick = {
+                                    if (familyId.isNotBlank()) AlarmCloud.disconnect(familyId) { err ->
+                                        activity.runOnUiThread { cloudStatus = err ?: "Disconnected" }
+                                    }
+                                    familyId = ""; generatedCode = ""; linkCode = ""
+                                    preferences.edit().remove("familyId").remove("pairCode").apply()
+                                }) { Text(tr("disconnect", language)) }
+                            }
+                            if (isManager && generatedCode.isNotBlank()) {
+                                Text("PAIRING CODE", style = MaterialTheme.typography.labelMedium)
+                                Text(generatedCode, style = MaterialTheme.typography.headlineLarge)
+                            }
+                            if (isManager && familyId.isNotBlank()) {
+                                OutlinedButton(onClick = {
+                                    AlarmCloud.renewPairCode(familyId) { code, err ->
+                                        activity.runOnUiThread {
+                                            if (code != null) { generatedCode = code; preferences.edit().putString("pairCode", code).apply(); cloudStatus = "Pairing code renewed" }
+                                            else cloudStatus = err ?: "Renew failed"
+                                        }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate pairing code") }
+                                Text("Paired devices (${members.count { it.role == "client" }})", style = MaterialTheme.typography.titleMedium)
+                                members.filter { it.role == "client" }.forEach { device ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)), modifier = Modifier.fillMaxWidth()) {
+                                        Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(device.name, style = MaterialTheme.typography.titleSmall)
+                                                Text(if (device.active) "Pairing enabled" else "Pairing disabled", style = MaterialTheme.typography.bodySmall)
+                                                Text(device.uid.take(10), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            TextButton(onClick = {
+                                                AlarmCloud.setMemberActive(familyId, device.uid, !device.active) { err ->
+                                                    activity.runOnUiThread { cloudStatus = err ?: if (device.active) "Client disconnected" else "Client reactivated" }
+                                                }
+                                            }) { Text(if (device.active) "Disconnect" else "Reconnect") }
+                                        }
+                                    }
                                 }
                             }
-
-                            Text(
-                                tr("syncPending", language),
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
+                            if (familyId.isNotBlank()) Text("Family ID: ${familyId.take(8)}…", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -402,7 +507,7 @@ fun AlarmPadScreen(activity: Activity) {
                     )
                 }
 
-                if (alarms.isEmpty()) {
+                if (visibleAlarms.isEmpty()) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth()
@@ -416,11 +521,12 @@ fun AlarmPadScreen(activity: Activity) {
                 }
 
                 items(
-                    items = alarms,
+                    items = visibleAlarms,
                     key = { it.id }
                 ) { alarm ->
 
                     Card(
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -496,11 +602,8 @@ fun AlarmPadScreen(activity: Activity) {
 
                                 TextButton(
                                     onClick = {
-                                        persist(
-                                            alarms.filterNot {
-                                                it.id == alarm.id
-                                            }
-                                        )
+                                        persist(alarms.filterNot { it.id == alarm.id })
+                                        if (familyId.isNotBlank()) AlarmCloud.deleteAlarm(familyId, alarm.id)
                                     }
                                 ) {
                                     Text(tr("delete", language))
@@ -517,19 +620,15 @@ fun AlarmPadScreen(activity: Activity) {
                 activity = activity,
                 initial = editing,
                 language = language,
+                isManager = isManager,
+                memberTargets = members.filter { it.role == "client" && it.active },
                 onDismiss = {
                     showEditor = false
                 },
                 onSave = { item ->
-                    val updated = if (editing == null) {
-                        alarms + item
-                    } else {
-                        alarms.map {
-                            if (it.id == item.id) item else it
-                        }
-                    }
-
-                    persist(updated)
+                    val owned = item.copy(ownerDevice = if (isManager) item.ownerDevice else (AlarmCloud.currentUid() ?: item.ownerDevice), source = if (isManager) "MANAGER" else "CLIENT")
+                    val finalList = if (editing == null) alarms + owned else alarms.map { if (it.id == owned.id) owned else it }
+                    persist(finalList)
                     showEditor = false
                 }
             )
@@ -543,17 +642,19 @@ private fun toneName(tone: String, language: String): String {
         "Alarm" -> "alarmTone"
         "Bright" -> "brightTone"
         "Gentle" -> "gentleTone"
-        else -> return tone
+        else -> return if (tone.startsWith("content://") || tone.startsWith("android.resource://")) "Custom ringtone" else tone
     }
     return tr(key, language)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AlarmEditor(
     activity: Activity,
     initial: AlarmItem?,
     language: String,
+    isManager: Boolean,
+    memberTargets: List<AlarmCloud.DeviceMember>,
     onDismiss: () -> Unit,
     onSave: (AlarmItem) -> Unit
 ) {
@@ -580,10 +681,24 @@ fun AlarmEditor(
     var tone by remember {
         mutableStateOf(initial?.tone ?: "Default")
     }
+    var snoozeMinutes by remember { mutableIntStateOf(initial?.snoozeMinutes ?: 5) }
+    var previewRingtone by remember { mutableStateOf<Ringtone?>(null) }
+    var ownerDevice by remember { mutableStateOf(initial?.ownerDevice ?: if (isManager) "This phone" else (AlarmCloud.currentUid() ?: "This phone")) }
+    var ownerExpanded by remember { mutableStateOf(false) }
 
     var toneExpanded by remember {
         mutableStateOf(false)
     }
+
+    val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val picked = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            if (picked != null) tone = picked.toString()
+        }
+    }
+
+    DisposableEffect(Unit) { onDispose { previewRingtone?.stop() } }
 
     val weekdayNames = (1..7).map {
         dayName(it, language)
@@ -640,10 +755,14 @@ fun AlarmEditor(
                 )
 
                 Text(tr("repeatDays", language))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { days = (1..7).toSet() }) { Text(tr("daily", language)) }
+                    TextButton(onClick = { days = (2..6).toSet() }) { Text(tr("weekdays", language)) }
+                    TextButton(onClick = { days = setOf(1, 7) }) { Text(tr("weekend", language)) }
+                    TextButton(onClick = { days = emptySet() }) { Text(tr("once", language)) }
+                }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     (1..7).forEach { day ->
                         FilterChip(
                             selected = day in days,
@@ -659,6 +778,55 @@ fun AlarmEditor(
                             }
                         )
                     }
+                }
+
+                Text(tr("snoozeMinutes", language), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(5, 10, 15, 20, 30).forEach { minutes ->
+                        FilterChip(selected = snoozeMinutes == minutes, onClick = { snoozeMinutes = minutes }, label = { Text("$minutes min") })
+                    }
+                }
+
+                if (isManager) {
+                    ExposedDropdownMenuBox(expanded = ownerExpanded, onExpandedChange = { ownerExpanded = it }) {
+                        OutlinedTextField(value = if (ownerDevice == "This phone") "Manager / This phone" else memberTargets.firstOrNull { it.uid == ownerDevice }?.name ?: ownerDevice.take(10),
+                            onValueChange = {}, readOnly = true, label = { Text("Alarm target device") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ownerExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth())
+                        ExposedDropdownMenu(expanded = ownerExpanded, onDismissRequest = { ownerExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Manager / This phone") }, onClick = { ownerDevice = "This phone"; ownerExpanded = false })
+                            memberTargets.forEach { target ->
+                                DropdownMenuItem(text = { Text(target.name + " • " + target.uid.take(8)) }, onClick = { ownerDevice = target.uid; ownerExpanded = false })
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(onClick = {
+                    val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose alarm sound")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        if (tone.startsWith("content://") || tone.startsWith("android.resource://")) {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(tone))
+                        }
+                    }
+                    ringtonePicker.launch(pick)
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (tone.startsWith("content://") || tone.startsWith("android.resource://")) "Custom ringtone selected" else "Choose ringtone from phone")
+                }
+
+                OutlinedButton(onClick = {
+                    val uri = if (tone.startsWith("content://") || tone.startsWith("android.resource://")) Uri.parse(tone) else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    val current = previewRingtone
+                    if (current?.isPlaying == true) {
+                        current.stop()
+                    } else {
+                        previewRingtone = RingtoneManager.getRingtone(activity, uri)
+                        previewRingtone?.play()
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (previewRingtone?.isPlaying == true) tr("stopPreview", language) else tr("preview", language))
                 }
 
                 ExposedDropdownMenuBox(
@@ -722,7 +890,10 @@ fun AlarmEditor(
                             days,
                             true,
                             message,
-                            tone
+                            tone,
+                            ownerDevice,
+                            if (isManager) "MANAGER" else "CLIENT",
+                            snoozeMinutes
                         )
                     )
                 }

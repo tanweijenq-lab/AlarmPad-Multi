@@ -9,6 +9,7 @@
     <application
         android:allowBackup="true"
         android:label="AlarmPad Multi"
+        android:icon="@drawable/ic_alarm_pad"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".AlarmRingActivity" android:exported="false"

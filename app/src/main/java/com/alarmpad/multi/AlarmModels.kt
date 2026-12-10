@@ -10,7 +10,8 @@ data class AlarmItem(
     val message: String = "",
     val tone: String = "Default",
     val ownerDevice: String = "This phone",
-    val source: String = "LOCAL"
+    val source: String = "LOCAL",
+    val snoozeMinutes: Int = 5
 ) {
     fun timeText(): String = "%02d:%02d".format(hour, minute)
 }
