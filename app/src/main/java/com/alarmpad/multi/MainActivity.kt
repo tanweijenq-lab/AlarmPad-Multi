@@ -737,6 +737,13 @@ fun AlarmEditor(
                 )
 
                 Text(tr("repeatDays", language))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { days = (1..7).toSet() }) { Text("Daily") }
+                    TextButton(onClick = { days = (2..6).toSet() }) { Text("Weekdays") }
+                    TextButton(onClick = { days = setOf(1, 7) }) { Text("Weekend") }
+                    TextButton(onClick = { days = emptySet() }) { Text("Once") }
+                }
+
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
