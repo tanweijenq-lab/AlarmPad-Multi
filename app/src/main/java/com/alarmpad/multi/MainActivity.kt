@@ -254,12 +254,10 @@ fun AlarmPadScreen(activity: Activity) {
         AlarmStore.save(activity, list)
         if (familyId.isNotBlank()) list.forEach { AlarmCloud.saveAlarm(familyId, it) }
 
+        val uid = AlarmCloud.currentUid()
         list.forEach { alarm ->
-            if (alarm.enabled) {
-                AlarmScheduler.schedule(activity, alarm)
-            } else {
-                AlarmScheduler.cancel(activity, alarm.id)
-            }
+            val mine = familyId.isBlank() || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
+            if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
         }
     }
 
@@ -274,7 +272,11 @@ fun AlarmPadScreen(activity: Activity) {
                 activity.runOnUiThread {
                     alarms = cloudItems
                     AlarmStore.save(activity, cloudItems)
-                    cloudItems.forEach { if (it.enabled) AlarmScheduler.schedule(activity, it) else AlarmScheduler.cancel(activity, it.id) }
+                    val uid = AlarmCloud.currentUid()
+                    cloudItems.forEach { alarm ->
+                        val mine = (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
+                        if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
+                    }
                     cloudStatus = "Live sync • ${cloudItems.size} alarms"
                 }
             }, { error -> activity.runOnUiThread { cloudStatus = error } })
@@ -592,6 +594,8 @@ fun AlarmPadScreen(activity: Activity) {
                 activity = activity,
                 initial = editing,
                 language = language,
+                isManager = isManager,
+                memberTargets = members.filter { it.role == "client" && it.active },
                 onDismiss = {
                     showEditor = false
                 },
@@ -604,7 +608,9 @@ fun AlarmPadScreen(activity: Activity) {
                         }
                     }
 
-                    persist(updated)
+                    val owned = item.copy(ownerDevice = if (isManager) item.ownerDevice else (AlarmCloud.currentUid() ?: item.ownerDevice), source = if (isManager) "MANAGER" else "CLIENT")
+                    val finalList = if (editing == null) alarms + owned else alarms.map { if (it.id == owned.id) owned else it }
+                    persist(finalList)
                     showEditor = false
                 }
             )
@@ -629,6 +635,8 @@ fun AlarmEditor(
     activity: Activity,
     initial: AlarmItem?,
     language: String,
+    isManager: Boolean,
+    memberTargets: List<AlarmCloud.DeviceMember>,
     onDismiss: () -> Unit,
     onSave: (AlarmItem) -> Unit
 ) {
@@ -655,6 +663,8 @@ fun AlarmEditor(
     var tone by remember {
         mutableStateOf(initial?.tone ?: "Default")
     }
+    var ownerDevice by remember { mutableStateOf(initial?.ownerDevice ?: if (isManager) "This phone" else (AlarmCloud.currentUid() ?: "This phone")) }
+    var ownerExpanded by remember { mutableStateOf(false) }
 
     var toneExpanded by remember {
         mutableStateOf(false)
@@ -744,6 +754,21 @@ fun AlarmEditor(
                     }
                 }
 
+                if (isManager) {
+                    ExposedDropdownMenuBox(expanded = ownerExpanded, onExpandedChange = { ownerExpanded = it }) {
+                        OutlinedTextField(value = if (ownerDevice == "This phone") "Manager / This phone" else memberTargets.firstOrNull { it.uid == ownerDevice }?.name ?: ownerDevice.take(10),
+                            onValueChange = {}, readOnly = true, label = { Text("Alarm target device") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ownerExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth())
+                        ExposedDropdownMenu(expanded = ownerExpanded, onDismissRequest = { ownerExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Manager / This phone") }, onClick = { ownerDevice = "This phone"; ownerExpanded = false })
+                            memberTargets.forEach { target ->
+                                DropdownMenuItem(text = { Text(target.name + " • " + target.uid.take(8)) }, onClick = { ownerDevice = target.uid; ownerExpanded = false })
+                            }
+                        }
+                    }
+                }
+
                 OutlinedButton(onClick = {
                     val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
                         putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
@@ -819,7 +844,9 @@ fun AlarmEditor(
                             days,
                             true,
                             message,
-                            tone
+                            tone,
+                            ownerDevice,
+                            if (isManager) "MANAGER" else "CLIENT"
                         )
                     )
                 }
