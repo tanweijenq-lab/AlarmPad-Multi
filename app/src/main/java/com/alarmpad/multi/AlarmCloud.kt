@@ -54,7 +54,7 @@ object AlarmCloud {
     fun saveAlarm(familyId: String, alarm: AlarmItem, done: ((String?) -> Unit)? = null) {
         val data = mapOf("id" to alarm.id, "label" to alarm.label, "hour" to alarm.hour, "minute" to alarm.minute,
             "days" to alarm.days.toList(), "enabled" to alarm.enabled, "message" to alarm.message, "tone" to alarm.tone,
-            "ownerDevice" to alarm.ownerDevice, "source" to alarm.source, "updatedAt" to System.currentTimeMillis())
+            "ownerDevice" to alarm.ownerDevice, "source" to alarm.source, "snoozeMinutes" to alarm.snoozeMinutes, "updatedAt" to System.currentTimeMillis())
         db.collection("families").document(familyId).collection("alarms").document(alarm.id)
             .set(data, SetOptions.merge()).addOnCompleteListener { done?.invoke(if (it.isSuccessful) null else it.exception?.localizedMessage) }
     }
@@ -71,7 +71,8 @@ object AlarmCloud {
                     (d.getLong("hour") ?: 7).toInt(), (d.getLong("minute") ?: 0).toInt(),
                     (d.get("days") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }?.toSet() ?: emptySet(),
                     d.getBoolean("enabled") ?: true, d.getString("message") ?: "", d.getString("tone") ?: "Default",
-                    d.getString("ownerDevice") ?: "Paired device", d.getString("source") ?: "CLOUD")
+                    d.getString("ownerDevice") ?: "Paired device", d.getString("source") ?: "CLOUD",
+                    (d.getLong("snoozeMinutes") ?: 5L).toInt())
                 } catch (_: Exception) { null }
             }
             onAlarms(items)
