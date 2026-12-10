@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - complete-release
     paths:
       - 'app/**'
       - '*.gradle.kts'
