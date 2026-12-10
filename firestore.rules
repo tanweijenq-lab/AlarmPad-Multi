@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function member(familyId) {
+    function manager(familyId) {\n      return signedIn() && get(/databases/$(database)/documents/families/$(familyId)).data.managerUid == request.auth.uid;\n    }\n    function member(familyId) {
       return signedIn()
         && exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.active == true;
