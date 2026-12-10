@@ -3,9 +3,14 @@ package com.alarmpad.multi
 
 import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -625,6 +630,14 @@ fun AlarmEditor(
         mutableStateOf(false)
     }
 
+    val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val picked = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            if (picked != null) tone = picked.toString()
+        }
+    }
+
     val weekdayNames = (1..7).map {
         dayName(it, language)
     }
@@ -699,6 +712,20 @@ fun AlarmEditor(
                             }
                         )
                     }
+                }
+
+                OutlinedButton(onClick = {
+                    val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose alarm sound")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        if (tone.startsWith("content://") || tone.startsWith("android.resource://")) {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(tone))
+                        }
+                    }
+                    ringtonePicker.launch(pick)
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (tone.startsWith("content://") || tone.startsWith("android.resource://")) "Custom ringtone selected" else "Choose ringtone from phone")
                 }
 
                 ExposedDropdownMenuBox(
