@@ -23,7 +23,7 @@ object AlarmCloud {
             val family = db.collection("families").document()
             val code = (1..8).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[random.nextInt(32)] }.joinToString("")
             val batch = db.batch()
-            batch.set(family, mapOf("managerUid" to uid, "createdAt" to System.currentTimeMillis(), "active" to true))
+            batch.set(family, mapOf("managerUid" to uid, "createdAt" to System.currentTimeMillis(), "active" to true, "pairCode" to code))
             batch.set(family.collection("members").document(uid), mapOf("uid" to uid, "role" to "manager", "name" to "Manager", "active" to true))
             batch.set(db.collection("pairCodes").document(code), mapOf("familyId" to family.id, "active" to true, "createdBy" to uid, "createdAt" to System.currentTimeMillis()))
             batch.commit().addOnSuccessListener { done(family.id + "|" + code, null) }
