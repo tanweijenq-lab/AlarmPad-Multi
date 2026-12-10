@@ -25,7 +25,7 @@ class AlarmReceiver : BroadcastReceiver() {
         }
 
         // Start a foreground media-playback service so sound continues even if Android
-        refuses to launch the full-screen Activity from the background.
+        // refuses to launch the full-screen Activity from the background.
         try {
             val audio = Intent(context, AlarmAudioService::class.java).apply {
                 putExtra("tone", intent.getStringExtra("tone"))
