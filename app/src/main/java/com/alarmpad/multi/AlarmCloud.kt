@@ -42,7 +42,7 @@ object AlarmCloud {
                 }
                 val batch = db.batch()
                 batch.set(db.collection("families").document(familyId).collection("members").document(uid),
-                    mapOf("uid" to uid, "role" to "client", "name" to "Client", "active" to true), SetOptions.merge())
+                    mapOf("uid" to uid, "role" to "client", "name" to "Client", "active" to true, "pairCode" to code), SetOptions.merge())
                 batch.commit().addOnSuccessListener { done(familyId, null) }
                     .addOnFailureListener { done(null, it.localizedMessage ?: "Join failed") }
             }.addOnFailureListener { done(null, it.localizedMessage ?: "Code lookup failed") }
