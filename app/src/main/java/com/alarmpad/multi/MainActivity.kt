@@ -245,7 +245,7 @@ fun AlarmPadScreen(activity: Activity) {
     var linkCode by remember { mutableStateOf("") }
     var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
     var cloudStatus by remember { mutableStateOf("Firebase pairing status") }
-    var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
+    var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }\n    var members by remember { mutableStateOf<List<AlarmCloud.DeviceMember>>(emptyList()) }
     var languageExpanded by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
@@ -264,7 +264,7 @@ fun AlarmPadScreen(activity: Activity) {
         }
     }
 
-    DisposableEffect(familyId) {
+    DisposableEffect(familyId) {\n        var memberRegistration: ListenerRegistration? = null\n        if (familyId.isNotBlank() && isManager) {\n            memberRegistration = AlarmCloud.listenMembers(familyId, { found -> activity.runOnUiThread { members = found } }, { error -> activity.runOnUiThread { cloudStatus = error } })\n        }
         var registration: ListenerRegistration? = null
         if (familyId.isNotBlank()) {
             registration = AlarmCloud.listen(familyId, { cloudItems ->
@@ -276,7 +276,7 @@ fun AlarmPadScreen(activity: Activity) {
                 }
             }, { error -> activity.runOnUiThread { cloudStatus = error } })
         }
-        onDispose { registration?.remove() }
+        onDispose { registration?.remove(); memberRegistration?.remove() }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -436,6 +436,33 @@ fun AlarmPadScreen(activity: Activity) {
                             if (isManager && generatedCode.isNotBlank()) {
                                 Text("PAIRING CODE", style = MaterialTheme.typography.labelMedium)
                                 Text(generatedCode, style = MaterialTheme.typography.headlineLarge)
+                            }
+                            if (isManager && familyId.isNotBlank()) {
+                                OutlinedButton(onClick = {
+                                    AlarmCloud.renewPairCode(familyId) { code, err ->
+                                        activity.runOnUiThread {
+                                            if (code != null) { generatedCode = code; preferences.edit().putString("pairCode", code).apply(); cloudStatus = "Pairing code renewed" }
+                                            else cloudStatus = err ?: "Renew failed"
+                                        }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate pairing code") }
+                                Text("Paired devices (${members.count { it.role == "client" }})", style = MaterialTheme.typography.titleMedium)
+                                members.filter { it.role == "client" }.forEach { device ->
+                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                        Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(device.name, style = MaterialTheme.typography.titleSmall)
+                                                Text(if (device.active) "Connected / active" else "Disconnected", style = MaterialTheme.typography.bodySmall)
+                                                Text(device.uid.take(10), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            TextButton(onClick = {
+                                                AlarmCloud.setMemberActive(familyId, device.uid, !device.active) { err ->
+                                                    activity.runOnUiThread { cloudStatus = err ?: if (device.active) "Client disconnected" else "Client reactivated" }
+                                                }
+                                            }) { Text(if (device.active) "Disconnect" else "Reconnect") }
+                                        }
+                                    }
+                                }
                             }
                             Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
                             if (familyId.isNotBlank()) Text("Family ID: ${familyId.take(8)}…", style = MaterialTheme.typography.labelSmall)
