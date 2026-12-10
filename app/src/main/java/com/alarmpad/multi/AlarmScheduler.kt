@@ -21,6 +21,7 @@ object AlarmScheduler {
             putExtra("source", alarm.source)
             putExtra("hour", alarm.hour)
             putExtra("minute", alarm.minute)
+            putExtra("snoozeMinutes", alarm.snoozeMinutes)
             putExtra("days", alarm.days.toIntArray())
         }
         val pi = PendingIntent.getBroadcast(context, alarm.id.hashCode(), intent,
