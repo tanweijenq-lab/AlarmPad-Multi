@@ -248,6 +248,7 @@ fun AlarmPadScreen(activity: Activity) {
     var languageExpanded by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
+    val visibleAlarms = if (familyId.isBlank() || isManager) alarms else alarms.filter { it.ownerDevice == AlarmCloud.currentUid() }
 
     fun persist(list: List<AlarmItem>) {
         alarms = list
@@ -493,7 +494,7 @@ fun AlarmPadScreen(activity: Activity) {
                     )
                 }
 
-                if (alarms.isEmpty()) {
+                if (visibleAlarms.isEmpty()) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth()
@@ -611,14 +612,6 @@ fun AlarmPadScreen(activity: Activity) {
                     showEditor = false
                 },
                 onSave = { item ->
-                    val updated = if (editing == null) {
-                        alarms + item
-                    } else {
-                        alarms.map {
-                            if (it.id == item.id) item else it
-                        }
-                    }
-
                     val owned = item.copy(ownerDevice = if (isManager) item.ownerDevice else (AlarmCloud.currentUid() ?: item.ownerDevice), source = if (isManager) "MANAGER" else "CLIENT")
                     val finalList = if (editing == null) alarms + owned else alarms.map { if (it.id == owned.id) owned else it }
                     persist(finalList)
