@@ -39,13 +39,14 @@ object AlarmCloud {
             db.collection("pairCodes").document(code).get().addOnSuccessListener { p ->
                 val familyId = p.getString("familyId")
                 if (!p.exists() || p.getBoolean("active") != true || familyId.isNullOrBlank()) {
-                    done(null, "Pairing code invalid or disabled"); return@addOnSuccess
+                    done(null, "Pairing code invalid or disabled")
+                } else {
+                    val batch = db.batch()
+                    batch.set(db.collection("families").document(familyId).collection("members").document(uid),
+                        mapOf("uid" to uid, "role" to "client", "name" to "Client", "active" to true, "pairCode" to code), SetOptions.merge())
+                    batch.commit().addOnSuccessListener { done(familyId, null) }
+                        .addOnFailureListener { done(null, it.localizedMessage ?: "Join failed") }
                 }
-                val batch = db.batch()
-                batch.set(db.collection("families").document(familyId).collection("members").document(uid),
-                    mapOf("uid" to uid, "role" to "client", "name" to "Client", "active" to true, "pairCode" to code), SetOptions.merge())
-                batch.commit().addOnSuccessListener { done(familyId, null) }
-                    .addOnFailureListener { done(null, it.localizedMessage ?: "Join failed") }
             }.addOnFailureListener { done(null, it.localizedMessage ?: "Code lookup failed") }
         }
     }
@@ -96,13 +97,16 @@ object AlarmCloud {
             if (uid == null) { done(null, error); return@ensureAuth }
             val familyRef = db.collection("families").document(familyId)
             familyRef.get().addOnSuccessListener { family ->
-                if (family.getString("managerUid") != uid) { done(null, "Manager permission required"); return@addOnSuccess }
-                val code = (1..8).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[random.nextInt(32)] }.joinToString("")
-                val batch = db.batch()
-                family.getString("pairCode")?.let { old -> batch.update(db.collection("pairCodes").document(old), "active", false) }
-                batch.set(db.collection("pairCodes").document(code), mapOf("familyId" to familyId, "active" to true, "createdBy" to uid, "createdAt" to System.currentTimeMillis()))
-                batch.update(familyRef, "pairCode", code)
-                batch.commit().addOnSuccessListener { done(code, null) }.addOnFailureListener { done(null, it.localizedMessage) }
+                if (family.getString("managerUid") != uid) {
+                    done(null, "Manager permission required")
+                } else {
+                    val code = (1..8).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[random.nextInt(32)] }.joinToString("")
+                    val batch = db.batch()
+                    family.getString("pairCode")?.let { old -> batch.update(db.collection("pairCodes").document(old), "active", false) }
+                    batch.set(db.collection("pairCodes").document(code), mapOf("familyId" to familyId, "active" to true, "createdBy" to uid, "createdAt" to System.currentTimeMillis()))
+                    batch.update(familyRef, "pairCode", code)
+                    batch.commit().addOnSuccessListener { done(code, null) }.addOnFailureListener { done(null, it.localizedMessage) }
+                }
             }.addOnFailureListener { done(null, it.localizedMessage) }
         }
     }
