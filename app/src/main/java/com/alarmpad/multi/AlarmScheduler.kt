@@ -17,6 +17,8 @@ object AlarmScheduler {
             putExtra("label", alarm.label)
             putExtra("message", alarm.message)
             putExtra("tone", alarm.tone)
+            putExtra("ownerDevice", alarm.ownerDevice)
+            putExtra("source", alarm.source)
             putExtra("hour", alarm.hour)
             putExtra("minute", alarm.minute)
             putExtra("days", alarm.days.toIntArray())
