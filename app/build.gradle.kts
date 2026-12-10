@@ -1,8 +1,10 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+
+    // Firebase
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -24,14 +26,24 @@ android {
             dimension = "edition"
             applicationIdSuffix = ".manager"
             versionNameSuffix = "-manager"
-            buildConfigField("String", "APP_ROLE", "\"manager\"")
+
+            buildConfigField(
+                "String",
+                "APP_ROLE",
+                "\"manager\""
+            )
         }
 
         create("client") {
             dimension = "edition"
             applicationIdSuffix = ".client"
             versionNameSuffix = "-client"
-            buildConfigField("String", "APP_ROLE", "\"client\"")
+
+            buildConfigField(
+                "String",
+                "APP_ROLE",
+                "\"client\""
+            )
         }
     }
 
@@ -54,6 +66,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
 
     implementation("androidx.activity:activity-compose:1.10.0")
+
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
@@ -63,7 +76,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
 
+    // Firebase Authentication
     implementation("com.google.firebase:firebase-auth:23.1.0")
+
+    // Firebase Cloud Firestore
     implementation("com.google.firebase:firebase-firestore:25.1.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
