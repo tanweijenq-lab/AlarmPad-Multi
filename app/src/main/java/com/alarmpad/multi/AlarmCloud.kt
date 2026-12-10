@@ -75,6 +75,37 @@ object AlarmCloud {
             onAlarms(items)
         }
 
+    data class DeviceMember(val uid: String, val name: String, val role: String, val active: Boolean)
+
+    fun listenMembers(familyId: String, onMembers: (List<DeviceMember>) -> Unit, onError: (String) -> Unit): ListenerRegistration =
+        db.collection("families").document(familyId).collection("members").addSnapshotListener { snap, e ->
+            if (e != null) { onError(e.localizedMessage ?: "Member sync failed"); return@addSnapshotListener }
+            onMembers(snap?.documents.orEmpty().map { d ->
+                DeviceMember(d.id, d.getString("name") ?: "Client", d.getString("role") ?: "client", d.getBoolean("active") ?: false)
+            })
+        }
+
+    fun setMemberActive(familyId: String, uid: String, active: Boolean, done: (String?) -> Unit = {}) {
+        db.collection("families").document(familyId).collection("members").document(uid)
+            .update("active", active).addOnCompleteListener { done(if (it.isSuccessful) null else it.exception?.localizedMessage) }
+    }
+
+    fun renewPairCode(familyId: String, done: (String?, String?) -> Unit) {
+        ensureAuth { uid, error ->
+            if (uid == null) { done(null, error); return@ensureAuth }
+            val familyRef = db.collection("families").document(familyId)
+            familyRef.get().addOnSuccessListener { family ->
+                if (family.getString("managerUid") != uid) { done(null, "Manager permission required"); return@addOnSuccess }
+                val code = (1..8).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[random.nextInt(32)] }.joinToString("")
+                val batch = db.batch()
+                family.getString("pairCode")?.let { old -> batch.update(db.collection("pairCodes").document(old), "active", false) }
+                batch.set(db.collection("pairCodes").document(code), mapOf("familyId" to familyId, "active" to true, "createdBy" to uid, "createdAt" to System.currentTimeMillis()))
+                batch.update(familyRef, "pairCode", code)
+                batch.commit().addOnSuccessListener { done(code, null) }.addOnFailureListener { done(null, it.localizedMessage) }
+            }.addOnFailureListener { done(null, it.localizedMessage) }
+        }
+    }
+
     fun disconnect(familyId: String, done: (String?) -> Unit) {
         val uid = auth.currentUser?.uid
         if (uid == null) { done("Not signed in"); return }
