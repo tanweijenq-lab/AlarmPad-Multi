@@ -255,8 +255,6 @@ fun AlarmPadScreen(activity: Activity) {
         AlarmStore.save(activity, list)
         val uid = AlarmCloud.currentUid()
         if (familyId.isNotBlank()) list.filter { isManager || it.ownerDevice == uid }.forEach { AlarmCloud.saveAlarm(familyId, it) }
-
-        val uid = AlarmCloud.currentUid()
         list.forEach { alarm ->
             val mine = (familyId.isBlank() && (isManager || alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
             if (mine && alarm.enabled) AlarmScheduler.schedule(activity, alarm) else AlarmScheduler.cancel(activity, alarm.id)
