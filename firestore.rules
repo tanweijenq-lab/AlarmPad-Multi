@@ -2,7 +2,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function manager(familyId) {\n      return signedIn() && get(/databases/$(database)/documents/families/$(familyId)).data.managerUid == request.auth.uid;\n    }\n    function member(familyId) {
+    function manager(familyId) {
+      return signedIn() && get(/databases/$(database)/documents/families/$(familyId)).data.managerUid == request.auth.uid;
+    }
+    function member(familyId) {
       return signedIn()
         && exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.active == true;
@@ -36,7 +39,8 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/pairCodes/$(request.resource.data.pairCode)).data.active == true
             )
           );
-        allow update: if signedIn() && uid == request.auth.uid
+        allow update: if ( (signedIn() && uid == request.auth.uid)
+          || manager(familyId))
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
         allow delete: if signedIn() && uid == request.auth.uid;
