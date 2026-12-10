@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.media.RingtoneManager
+import android.media.Ringtone
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -68,7 +69,9 @@ private val translations = mapOf(
         "defaultTone" to "标准",
         "alarmTone" to "闹钟",
         "brightTone" to "明亮",
-        "gentleTone" to "柔和"
+        "gentleTone" to "柔和",
+        "daily" to "每天", "weekdays" to "工作日", "weekend" to "周末", "once" to "一次",
+        "snooze" to "稍后提醒", "snoozeMinutes" to "稍后提醒分钟数", "preview" to "试听铃声", "stopPreview" to "停止试听"
     ),
     "en" to mapOf(
         "manager" to "AlarmPad Manager",
@@ -108,7 +111,9 @@ private val translations = mapOf(
         "defaultTone" to "Default",
         "alarmTone" to "Alarm",
         "brightTone" to "Bright",
-        "gentleTone" to "Gentle"
+        "gentleTone" to "Gentle",
+        "daily" to "Daily", "weekdays" to "Weekdays", "weekend" to "Weekend", "once" to "Once",
+        "snooze" to "Snooze", "snoozeMinutes" to "Snooze duration", "preview" to "Preview ringtone", "stopPreview" to "Stop preview"
     ),
     "ms" to mapOf(
         "manager" to "AlarmPad Pengurus",
@@ -148,7 +153,9 @@ private val translations = mapOf(
         "defaultTone" to "Biasa",
         "alarmTone" to "Penggera",
         "brightTone" to "Ceria",
-        "gentleTone" to "Lembut"
+        "gentleTone" to "Lembut",
+        "daily" to "Setiap hari", "weekdays" to "Hari bekerja", "weekend" to "Hujung minggu", "once" to "Sekali",
+        "snooze" to "Tunda", "snoozeMinutes" to "Tempoh tunda", "preview" to "Dengar nada", "stopPreview" to "Henti pratonton"
     ),
     "vi" to mapOf(
         "manager" to "AlarmPad Quản lý",
@@ -188,7 +195,9 @@ private val translations = mapOf(
         "defaultTone" to "Mặc định",
         "alarmTone" to "Báo thức",
         "brightTone" to "Tươi sáng",
-        "gentleTone" to "Nhẹ nhàng"
+        "gentleTone" to "Nhẹ nhàng",
+        "daily" to "Hằng ngày", "weekdays" to "Ngày trong tuần", "weekend" to "Cuối tuần", "once" to "Một lần",
+        "snooze" to "Báo lại", "snoozeMinutes" to "Thời gian báo lại", "preview" to "Nghe thử", "stopPreview" to "Dừng nghe thử"
     )
 )
 
@@ -304,8 +313,13 @@ fun AlarmPadScreen(activity: Activity) {
         onSurface = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
     )) {
         Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color(0xFF071426),
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color(0xFF0B1D34),
+                        titleContentColor = androidx.compose.ui.graphics.Color.White
+                    ),
                     title = {
                         Text(
                             tr(
@@ -338,6 +352,7 @@ fun AlarmPadScreen(activity: Activity) {
 
                 item {
                     Card(
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -463,7 +478,7 @@ fun AlarmPadScreen(activity: Activity) {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate pairing code") }
                                 Text("Paired devices (${members.count { it.role == "client" }})", style = MaterialTheme.typography.titleMedium)
                                 members.filter { it.role == "client" }.forEach { device ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)), modifier = Modifier.fillMaxWidth()) {
                                         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(device.name, style = MaterialTheme.typography.titleSmall)
@@ -511,6 +526,7 @@ fun AlarmPadScreen(activity: Activity) {
                 ) { alarm ->
 
                     Card(
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -631,7 +647,7 @@ private fun toneName(tone: String, language: String): String {
     return tr(key, language)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AlarmEditor(
     activity: Activity,
@@ -665,6 +681,8 @@ fun AlarmEditor(
     var tone by remember {
         mutableStateOf(initial?.tone ?: "Default")
     }
+    var snoozeMinutes by remember { mutableIntStateOf(initial?.snoozeMinutes ?: 5) }
+    var previewRingtone by remember { mutableStateOf<Ringtone?>(null) }
     var ownerDevice by remember { mutableStateOf(initial?.ownerDevice ?: if (isManager) "This phone" else (AlarmCloud.currentUid() ?: "This phone")) }
     var ownerExpanded by remember { mutableStateOf(false) }
 
@@ -679,6 +697,8 @@ fun AlarmEditor(
             if (picked != null) tone = picked.toString()
         }
     }
+
+    DisposableEffect(Unit) { onDispose { previewRingtone?.stop() } }
 
     val weekdayNames = (1..7).map {
         dayName(it, language)
@@ -735,17 +755,14 @@ fun AlarmEditor(
                 )
 
                 Text(tr("repeatDays", language))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = { days = (1..7).toSet() }) { Text("Daily") }
-                    TextButton(onClick = { days = (2..6).toSet() }) { Text("Weekdays") }
-                    TextButton(onClick = { days = setOf(1, 7) }) { Text("Weekend") }
-                    TextButton(onClick = { days = emptySet() }) { Text("Once") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { days = (1..7).toSet() }) { Text(tr("daily", language)) }
+                    TextButton(onClick = { days = (2..6).toSet() }) { Text(tr("weekdays", language)) }
+                    TextButton(onClick = { days = setOf(1, 7) }) { Text(tr("weekend", language)) }
+                    TextButton(onClick = { days = emptySet() }) { Text(tr("once", language)) }
                 }
 
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     (1..7).forEach { day ->
                         FilterChip(
                             selected = day in days,
@@ -760,6 +777,13 @@ fun AlarmEditor(
                                 Text(weekdayNames[day - 1])
                             }
                         )
+                    }
+                }
+
+                Text(tr("snoozeMinutes", language), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(5, 10, 15, 20, 30).forEach { minutes ->
+                        FilterChip(selected = snoozeMinutes == minutes, onClick = { snoozeMinutes = minutes }, label = { Text("$minutes min") })
                     }
                 }
 
@@ -790,6 +814,19 @@ fun AlarmEditor(
                     ringtonePicker.launch(pick)
                 }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (tone.startsWith("content://") || tone.startsWith("android.resource://")) "Custom ringtone selected" else "Choose ringtone from phone")
+                }
+
+                OutlinedButton(onClick = {
+                    val uri = if (tone.startsWith("content://") || tone.startsWith("android.resource://")) Uri.parse(tone) else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    val current = previewRingtone
+                    if (current?.isPlaying == true) {
+                        current.stop()
+                    } else {
+                        previewRingtone = RingtoneManager.getRingtone(activity, uri)
+                        previewRingtone?.play()
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (previewRingtone?.isPlaying == true) tr("stopPreview", language) else tr("preview", language))
                 }
 
                 ExposedDropdownMenuBox(
@@ -855,7 +892,8 @@ fun AlarmEditor(
                             message,
                             tone,
                             ownerDevice,
-                            if (isManager) "MANAGER" else "CLIENT"
+                            if (isManager) "MANAGER" else "CLIENT",
+                            snoozeMinutes
                         )
                     )
                 }
