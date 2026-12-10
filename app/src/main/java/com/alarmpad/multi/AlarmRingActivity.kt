@@ -2,6 +2,7 @@ package com.alarmpad.multi
 
 import android.app.Activity
 import android.media.RingtoneManager
+import android.net.Uri
 import android.media.Ringtone
 import android.os.Bundle
 import android.view.WindowManager
@@ -17,8 +18,10 @@ class AlarmRingActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        ringtone = RingtoneManager.getRingtone(this,uri)?.also { it.play() }
+        val tone = intent.getStringExtra("tone") ?: "Default"
+        val selectedUri = if (tone.startsWith("content://") || tone.startsWith("android.resource://")) Uri.parse(tone)
+            else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        ringtone = RingtoneManager.getRingtone(this, selectedUri)?.also { it.play() }
         val title = intent.getStringExtra("label") ?: "Alarm"
         val message = intent.getStringExtra("message") ?: ""
         val layout = LinearLayout(this).apply {
