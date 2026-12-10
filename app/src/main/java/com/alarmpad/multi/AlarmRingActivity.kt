@@ -22,6 +22,9 @@ class AlarmRingActivity : Activity() {
         val selectedUri = if (tone.startsWith("content://") || tone.startsWith("android.resource://")) Uri.parse(tone)
             else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         ringtone = RingtoneManager.getRingtone(this, selectedUri)?.also { it.play() }
+        val language = intent.getStringExtra("language") ?: "zh"
+        val stopText = when (language) { "en" -> "Stop alarm"; "ms" -> "Hentikan penggera"; "vi" -> "Tắt báo thức"; else -> "关闭闹钟" }
+        val snoozeText = when (language) { "en" -> "Snooze 5 minutes"; "ms" -> "Tunda 5 minit"; "vi" -> "Báo lại sau 5 phút"; else -> "贪睡 5 分钟" }
         val title = intent.getStringExtra("label") ?: "Alarm"
         val message = intent.getStringExtra("message") ?: ""
         val layout = LinearLayout(this).apply {
@@ -35,8 +38,8 @@ class AlarmRingActivity : Activity() {
             text=message; textSize=22f; setTextColor(Color.rgb(180,220,255))
             gravity=Gravity.CENTER; setPadding(0,30,0,50)
         })
-        layout.addView(Button(this).apply { text="关闭闹钟"; setOnClickListener { ringtone?.stop(); finish() } })
-        layout.addView(Button(this).apply { text="贪睡 5 分钟"; setOnClickListener {
+        layout.addView(Button(this).apply { text=stopText; setOnClickListener { ringtone?.stop(); finish() } })
+        layout.addView(Button(this).apply { text=snoozeText; setOnClickListener {
             ringtone?.stop()
             val snooze = AlarmItem(System.currentTimeMillis().toString(),title,java.util.Calendar.getInstance().apply {
                 add(java.util.Calendar.MINUTE,5)
