@@ -254,6 +254,7 @@ fun AlarmPadScreen(activity: Activity) {
     var editing by remember { mutableStateOf<AlarmItem?>(null) }
     var linkCode by remember { mutableStateOf("") }
     var familyId by remember { mutableStateOf(preferences.getString("familyId", "") ?: "") }
+    var currentUid by remember { mutableStateOf(preferences.getString("deviceUid", "") ?: "") }
     var cloudStatus by remember { mutableStateOf("Firebase pairing status") }
     var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
     var members by remember { mutableStateOf<List<AlarmCloud.DeviceMember>>(emptyList()) }
@@ -269,12 +270,12 @@ fun AlarmPadScreen(activity: Activity) {
     }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
-    val visibleAlarms = alarms
+    val visibleAlarms = if (isManager) alarms else alarms.filter { it.ownerDevice == currentUid || it.ownerDevice == "This phone" }
 
     fun persist(list: List<AlarmItem>) {
         alarms = list
         AlarmStore.save(activity, list)
-        val uid = AlarmCloud.currentUid()
+        val uid = currentUid.ifBlank { AlarmCloud.currentUid() ?: "" }
         if (familyId.isNotBlank()) list.filter { isManager || it.ownerDevice == uid }.forEach { AlarmCloud.saveAlarm(familyId, it) }
         list.forEach { alarm ->
             val mine = (familyId.isBlank() && (isManager || alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (isManager && (alarm.ownerDevice == uid || alarm.ownerDevice == "This phone")) || (!isManager && uid != null && alarm.ownerDevice == uid)
@@ -285,8 +286,10 @@ fun AlarmPadScreen(activity: Activity) {
     DisposableEffect(Unit) {
         AlarmCloud.ensureAuth { uid, error ->
             activity.runOnUiThread {
-                if (uid != null) preferences.edit().putString("deviceUid", uid).apply()
-                else cloudStatus = error ?: "Authentication pending"
+                if (uid != null) {
+                    currentUid = uid
+                    preferences.edit().putString("deviceUid", uid).apply()
+                } else cloudStatus = error ?: "Authentication pending"
             }
         }
         onDispose { }
@@ -348,15 +351,15 @@ fun AlarmPadScreen(activity: Activity) {
                 )
             },
             floatingActionButton = {
-                if (isManager) {
-                    FloatingActionButton(
-                        onClick = {
-                            editing = null
-                            showEditor = true
-                        }
-                    ) {
-                        Text("+")
-                    }
+                FloatingActionButton(
+                    onClick = {
+                        editing = null
+                        showEditor = true
+                    },
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF75B7FF),
+                    contentColor = androidx.compose.ui.graphics.Color(0xFF071426)
+                ) {
+                    Text("+", style = MaterialTheme.typography.headlineMedium)
                 }
             }
         ) { paddingValues ->
@@ -453,6 +456,7 @@ fun AlarmPadScreen(activity: Activity) {
                     items = visibleAlarms,
                     key = { it.id }
                 ) { alarm ->
+                    val canManageAlarm = isManager || alarm.ownerDevice == currentUid || alarm.ownerDevice == "This phone"
 
                     Card(
                         colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)),
@@ -506,7 +510,7 @@ fun AlarmPadScreen(activity: Activity) {
                                 Switch(
                                     checked = alarm.enabled,
                                     onCheckedChange = { enabled ->
-                                        if (isManager) {
+                                        if (canManageAlarm) {
                                             persist(
                                                 alarms.map {
                                                     if (it.id == alarm.id) it.copy(enabled = enabled) else it
@@ -514,11 +518,11 @@ fun AlarmPadScreen(activity: Activity) {
                                             )
                                         }
                                     },
-                                    enabled = isManager
+                                    enabled = canManageAlarm
                                 )
                             }
 
-                            if (isManager) {
+                            if (canManageAlarm) {
                                 Row {
                                     TextButton(
                                         onClick = {
@@ -711,7 +715,7 @@ fun AlarmPadScreen(activity: Activity) {
                     showEditor = false
                 },
                 onSave = { item ->
-                    val owned = item.copy(ownerDevice = if (isManager) item.ownerDevice else (AlarmCloud.currentUid() ?: item.ownerDevice), source = if (isManager) "MANAGER" else "CLIENT")
+                    val owned = item.copy(ownerDevice = if (isManager) item.ownerDevice else (currentUid.ifBlank { AlarmCloud.currentUid() ?: item.ownerDevice }), source = if (isManager) "MANAGER" else "CLIENT")
                     val finalList = if (editing == null) alarms + owned else alarms.map { if (it.id == owned.id) owned else it }
                     persist(finalList)
                     showEditor = false
