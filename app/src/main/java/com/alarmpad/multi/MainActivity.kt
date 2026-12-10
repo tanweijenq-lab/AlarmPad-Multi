@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -255,6 +257,7 @@ fun AlarmPadScreen(activity: Activity) {
     var generatedCode by remember { mutableStateOf(preferences.getString("pairCode", "") ?: "") }
     var members by remember { mutableStateOf<List<AlarmCloud.DeviceMember>>(emptyList()) }
     var languageExpanded by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     val isManager = BuildConfig.APP_ROLE == "manager"
     val visibleAlarms = alarms
@@ -327,6 +330,11 @@ fun AlarmPadScreen(activity: Activity) {
                                 language
                             )
                         )
+                    },
+                    actions = {
+                        TextButton(onClick = { showSettings = true }) {
+                            Text("⚙", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White)
+                        }
                     }
                 )
             },
@@ -376,128 +384,7 @@ fun AlarmPadScreen(activity: Activity) {
                                 )
                             )
 
-                            Text(
-                                tr("settings", language),
-                                style = MaterialTheme.typography.titleMedium
-                            )
 
-                            ExposedDropdownMenuBox(
-                                expanded = languageExpanded,
-                                onExpandedChange = {
-                                    languageExpanded = it
-                                }
-                            ) {
-                                OutlinedTextField(
-                                    value = languageNames[language] ?: "简体中文",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = {
-                                        Text(tr("language", language))
-                                    },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(
-                                            expanded = languageExpanded
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .menuAnchor()
-                                        .fillMaxWidth()
-                                )
-
-                                ExposedDropdownMenu(
-                                    expanded = languageExpanded,
-                                    onDismissRequest = {
-                                        languageExpanded = false
-                                    }
-                                ) {
-                                    languageNames.forEach { (code, name) ->
-                                        DropdownMenuItem(
-                                            text = { Text(name) },
-                                            onClick = {
-                                                language = code
-                                                preferences.edit()
-                                                    .putString("language", code)
-                                                    .apply()
-                                                languageExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-
-                                                        if (!isManager) {
-                                OutlinedTextField(value = linkCode, onValueChange = { linkCode = it.uppercase() },
-                                    label = { Text(tr("pairCode", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    if (isManager) {
-                                        cloudStatus = "Creating family..."
-                                        AlarmCloud.createManager { result, err ->
-                                            activity.runOnUiThread {
-                                                if (result != null) {
-                                                    val parts = result.split("|")
-                                                    familyId = parts[0]; generatedCode = parts[1]
-                                                    preferences.edit().putString("familyId", familyId).putString("pairCode", generatedCode).apply()
-                                                    cloudStatus = "Family created. Share code with Client."
-                                                } else cloudStatus = err ?: "Create failed"
-                                            }
-                                        }
-                                    } else {
-                                        cloudStatus = "Joining..."
-                                        AlarmCloud.joinClient(linkCode) { result, err ->
-                                            activity.runOnUiThread {
-                                                if (result != null) {
-                                                    familyId = result; preferences.edit().putString("familyId", result).apply()
-                                                    cloudStatus = "Connected"
-                                                } else cloudStatus = err ?: "Join failed"
-                                            }
-                                        }
-                                    }
-                                }, enabled = isManager || linkCode.isNotBlank()) {
-                                    Text(if (isManager) "Generate pairing code" else tr("connect", language))
-                                }
-                                OutlinedButton(onClick = {
-                                    if (familyId.isNotBlank()) AlarmCloud.disconnect(familyId) { err ->
-                                        activity.runOnUiThread { cloudStatus = err ?: "Disconnected" }
-                                    }
-                                    familyId = ""; generatedCode = ""; linkCode = ""
-                                    preferences.edit().remove("familyId").remove("pairCode").apply()
-                                }) { Text(tr("disconnect", language)) }
-                            }
-                            if (isManager && generatedCode.isNotBlank()) {
-                                Text("PAIRING CODE", style = MaterialTheme.typography.labelMedium)
-                                Text(generatedCode, style = MaterialTheme.typography.headlineLarge)
-                            }
-                            if (isManager && familyId.isNotBlank()) {
-                                OutlinedButton(onClick = {
-                                    AlarmCloud.renewPairCode(familyId) { code, err ->
-                                        activity.runOnUiThread {
-                                            if (code != null) { generatedCode = code; preferences.edit().putString("pairCode", code).apply(); cloudStatus = "Pairing code renewed" }
-                                            else cloudStatus = err ?: "Renew failed"
-                                        }
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate pairing code") }
-                                Text("Paired devices (${members.count { it.role == "client" }})", style = MaterialTheme.typography.titleMedium)
-                                members.filter { it.role == "client" }.forEach { device ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)), modifier = Modifier.fillMaxWidth()) {
-                                        Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(device.name, style = MaterialTheme.typography.titleSmall)
-                                                Text(if (device.active) "Pairing enabled" else "Pairing disabled", style = MaterialTheme.typography.bodySmall)
-                                                Text(device.uid.take(10), style = MaterialTheme.typography.labelSmall)
-                                            }
-                                            TextButton(onClick = {
-                                                AlarmCloud.setMemberActive(familyId, device.uid, !device.active) { err ->
-                                                    activity.runOnUiThread { cloudStatus = err ?: if (device.active) "Client disconnected" else "Client reactivated" }
-                                                }
-                                            }) { Text(if (device.active) "Disconnect" else "Reconnect") }
-                                        }
-                                    }
-                                }
-                            }
-                            Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
-                            if (familyId.isNotBlank()) Text("Family ID: ${familyId.take(8)}…", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -616,6 +503,146 @@ fun AlarmPadScreen(activity: Activity) {
                     }
                 }
             }
+        }
+
+
+        if (showSettings) {
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                title = { Text(if (isManager) "Manager 设置" else "Viewer 设置") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                Text(
+                    tr("settings", language),
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                ExposedDropdownMenuBox(
+                    expanded = languageExpanded,
+                    onExpandedChange = {
+                        languageExpanded = it
+                    }
+                ) {
+                    OutlinedTextField(
+                        value = languageNames[language] ?: "简体中文",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = {
+                            Text(tr("language", language))
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(
+                                expanded = languageExpanded
+                            )
+                        },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = languageExpanded,
+                        onDismissRequest = {
+                            languageExpanded = false
+                        }
+                    ) {
+                        languageNames.forEach { (code, name) ->
+                            DropdownMenuItem(
+                                text = { Text(name) },
+                                onClick = {
+                                    language = code
+                                    preferences.edit()
+                                        .putString("language", code)
+                                        .apply()
+                                    languageExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                                if (!isManager) {
+                    OutlinedTextField(value = linkCode, onValueChange = { linkCode = it.uppercase() },
+                        label = { Text(tr("pairCode", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        if (isManager) {
+                            cloudStatus = "Creating family..."
+                            AlarmCloud.createManager { result, err ->
+                                activity.runOnUiThread {
+                                    if (result != null) {
+                                        val parts = result.split("|")
+                                        familyId = parts[0]; generatedCode = parts[1]
+                                        preferences.edit().putString("familyId", familyId).putString("pairCode", generatedCode).apply()
+                                        cloudStatus = "Family created. Share code with Client."
+                                    } else cloudStatus = err ?: "Create failed"
+                                }
+                            }
+                        } else {
+                            cloudStatus = "Joining..."
+                            AlarmCloud.joinClient(linkCode) { result, err ->
+                                activity.runOnUiThread {
+                                    if (result != null) {
+                                        familyId = result; preferences.edit().putString("familyId", result).apply()
+                                        cloudStatus = "Connected"
+                                    } else cloudStatus = err ?: "Join failed"
+                                }
+                            }
+                        }
+                    }, enabled = isManager || linkCode.isNotBlank()) {
+                        Text(if (isManager) "Generate pairing code" else tr("connect", language))
+                    }
+                    OutlinedButton(onClick = {
+                        if (familyId.isNotBlank()) AlarmCloud.disconnect(familyId) { err ->
+                            activity.runOnUiThread { cloudStatus = err ?: "Disconnected" }
+                        }
+                        familyId = ""; generatedCode = ""; linkCode = ""
+                        preferences.edit().remove("familyId").remove("pairCode").apply()
+                    }) { Text(tr("disconnect", language)) }
+                }
+                if (isManager && generatedCode.isNotBlank()) {
+                    Text("PAIRING CODE", style = MaterialTheme.typography.labelMedium)
+                    Text(generatedCode, style = MaterialTheme.typography.headlineLarge)
+                }
+                if (isManager && familyId.isNotBlank()) {
+                    OutlinedButton(onClick = {
+                        AlarmCloud.renewPairCode(familyId) { code, err ->
+                            activity.runOnUiThread {
+                                if (code != null) { generatedCode = code; preferences.edit().putString("pairCode", code).apply(); cloudStatus = "Pairing code renewed" }
+                                else cloudStatus = err ?: "Renew failed"
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate pairing code") }
+                    Text("Paired devices (${members.count { it.role == "client" }})", style = MaterialTheme.typography.titleMedium)
+                    members.filter { it.role == "client" }.forEach { device ->
+                        Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF10243B)), modifier = Modifier.fillMaxWidth()) {
+                            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(device.name, style = MaterialTheme.typography.titleSmall)
+                                    Text(if (device.active) "Pairing enabled" else "Pairing disabled", style = MaterialTheme.typography.bodySmall)
+                                    Text(device.uid.take(10), style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = {
+                                    AlarmCloud.setMemberActive(familyId, device.uid, !device.active) { err ->
+                                        activity.runOnUiThread { cloudStatus = err ?: if (device.active) "Client disconnected" else "Client reactivated" }
+                                    }
+                                }) { Text(if (device.active) "Disconnect" else "Reconnect") }
+                            }
+                        }
+                    }
+                }
+                Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
+                if (familyId.isNotBlank()) Text("Family ID: ${familyId.take(8)}…", style = MaterialTheme.typography.labelSmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSettings = false }) { Text(tr("cancel", language)) }
+                }
+            )
         }
 
         if (showEditor) {
